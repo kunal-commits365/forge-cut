@@ -23,8 +23,8 @@
 | Storage | Cloudflare R2 (S3-compatible) — S3 as fallback | — |
 | Media processing | FFmpeg 6/7 (static build in worker image) | FFmpeg 6.x |
 | Transcription | Deepgram (primary) / OpenAI Whisper API (fallback) | — |
-| Vision LLM | GPT-4o / Gemini 2.x (pick one in Phase 0) | — |
-| Planner LLM | Same provider, JSON mode + Zod validation | — |
+| Vision LLM | **Gemini Flash via Google AI Studio — free tier (initial build)** | — |
+| Planner LLM | Same provider (Gemini Flash), JSON mode + Zod validation | — |
 | Stock B-roll | Pexels API | — |
 | Auth | Clerk (or Supabase Auth — pick one in Phase 0) | — |
 | Billing | Stripe | — |
@@ -71,8 +71,8 @@
 | Task | Choice | Why |
 |---|---|---|
 | Speech-to-text | **Deepgram** (primary), Whisper API (fallback) | Deepgram: fast, accurate word timestamps, good price. Whisper: cheaper, slightly slower. Pick by measuring WER on the creator's own footage in Phase 2. |
-| Vision / scene tagging | GPT-4o or Gemini (multimodal) | Keyframes in, JSON tags out. Pick by cost per 1k frames + JSON reliability in Phase 2. |
-| Planner (prompt → ops) | Same LLM provider, **JSON mode**, Zod-validated | One provider = one key, one bill. JSON mode + Zod + max 2 retries is the correctness layer — the model never emits FFmpeg. |
+| Vision / scene tagging | **Gemini Flash (free tier, Google AI Studio)** | Keyframes in, JSON tags out. Free tier needs no card and gives free input/output on Flash models — ideal until the product works. Caveat: free-tier data may be used to improve Google's models, so use only your own test footage until you switch to paid. Swap to GPT-4o later by changing one provider + key; the Timeline Ops contract does not change. |
+| Planner (prompt → ops) | Same LLM provider (Gemini Flash), **JSON mode**, Zod-validated | One provider = one key, one bill ($0 on the free tier). JSON mode + Zod + max 2 retries is the correctness layer — the model never emits FFmpeg. |
 | Stock B-roll | Pexels API | Free tier, good short-form clips, simple licensing. Pixabay as alternative. |
 | Generative image | (Phase 3 stretch) provider's image model | Only if stock search can't cover a topic; keep as Could. |
 

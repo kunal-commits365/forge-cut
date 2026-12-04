@@ -1,6 +1,6 @@
 # ForgeCut — Complete Design Pack (All Documents in One)
 
-Generated: 2026-12-04 | UI direction: Obsidian Pro | Source files: 00-MASTER.md, 01-DESIGN-SCREENS.md, 02-FUNCTIONALITIES.md, 03-TECH-STACK.md, 04-TIMELINE-SCHEMA.json, 05-CODEX-GUIDE.md
+Generated: 2026-12-04 | UI direction: Obsidian Pro | LLM: Gemini Flash (free tier) | Source files: 00-MASTER.md, 01-DESIGN-SCREENS.md, 02-FUNCTIONALITIES.md, 03-TECH-STACK.md, 04-TIMELINE-SCHEMA.json, 05-CODEX-GUIDE.md, decisions/ADR-001..006
 
 ---
 
@@ -910,8 +910,8 @@ forge-cut/
 | Storage | Cloudflare R2 (S3-compatible) — S3 as fallback | — |
 | Media processing | FFmpeg 6/7 (static build in worker image) | FFmpeg 6.x |
 | Transcription | Deepgram (primary) / OpenAI Whisper API (fallback) | — |
-| Vision LLM | GPT-4o / Gemini 2.x (pick one in Phase 0) | — |
-| Planner LLM | Same provider, JSON mode + Zod validation | — |
+| Vision LLM | **Gemini Flash via Google AI Studio — free tier (initial build)** | — |
+| Planner LLM | Same provider (Gemini Flash), JSON mode + Zod validation | — |
 | Stock B-roll | Pexels API | — |
 | Auth | Clerk (or Supabase Auth — pick one in Phase 0) | — |
 | Billing | Stripe | — |
@@ -958,8 +958,8 @@ forge-cut/
 | Task | Choice | Why |
 |---|---|---|
 | Speech-to-text | **Deepgram** (primary), Whisper API (fallback) | Deepgram: fast, accurate word timestamps, good price. Whisper: cheaper, slightly slower. Pick by measuring WER on the creator's own footage in Phase 2. |
-| Vision / scene tagging | GPT-4o or Gemini (multimodal) | Keyframes in, JSON tags out. Pick by cost per 1k frames + JSON reliability in Phase 2. |
-| Planner (prompt → ops) | Same LLM provider, **JSON mode**, Zod-validated | One provider = one key, one bill. JSON mode + Zod + max 2 retries is the correctness layer — the model never emits FFmpeg. |
+| Vision / scene tagging | **Gemini Flash (free tier, Google AI Studio)** | Keyframes in, JSON tags out. Free tier needs no card and gives free input/output on Flash models — ideal until the product works. Caveat: free-tier data may be used to improve Google's models, so use only your own test footage until you switch to paid. Swap to GPT-4o later by changing one provider + key; the Timeline Ops contract does not change. |
+| Planner (prompt → ops) | Same LLM provider (Gemini Flash), **JSON mode**, Zod-validated | One provider = one key, one bill ($0 on the free tier). JSON mode + Zod + max 2 retries is the correctness layer — the model never emits FFmpeg. |
 | Stock B-roll | Pexels API | Free tier, good short-form clips, simple licensing. Pixabay as alternative. |
 | Generative image | (Phase 3 stretch) provider's image model | Only if stock search can't cover a topic; keep as Could. |
 
@@ -1060,9 +1060,28 @@ cp ~/workspace/ai-video-platform/*.md ~/workspace/ai-video-platform/*.json docs/
 git add docs && git commit -m "docs: ForgeCut design pack v1.0" && git push
 ```
 
+> **On Windows PowerShell, the bash commands above will fail.** PowerShell's `mkdir` does not accept `-p` or two folder names at once — that is the error you just hit. Use this instead:
+> ```powershell
+> # You're already in C:\Users\Admin\forge-cut, so just run:
+> mkdir docs
+> mkdir decisions
+> # Or in one line:
+> New-Item -ItemType Directory -Force docs, decisions
+> # Copy the design-pack files: the zip you downloaded is normally in Downloads.
+> # Easiest way: right-click ForgeCut-Design-Pack.zip in Downloads > Extract All,
+> # then select all the files inside, Copy, and Paste them into C:\Users\Admin\forge-cut\docs
+> # Or paste these 3 lines in PowerShell (they use your real Downloads folder, no path to guess):
+> # Expand-Archive -Path "$env:USERPROFILE\Downloads\ForgeCut-Design-Pack.zip" -DestinationPath "$env:USERPROFILE\Downloads\ForgeCut-Design-Pack" -Force
+> # Copy-Item "$env:USERPROFILE\Downloads\ForgeCut-Design-Pack\*.md" docs\
+> # Copy-Item "$env:USERPROFILE\Downloads\ForgeCut-Design-Pack\*.json" docs\
+> git add docs; git commit -m "docs: ForgeCut design pack v1.0"; git push
+> ```
+> Tip: in PowerShell, `;` separates commands (not `&&`), and `cp` is `Copy-Item`. The rest of this guide's commands are bash — run them in Git Bash / WSL if you have it, or ask Codex to translate a command to PowerShell when you hit one.
+
 ### Step 2 — Make the 6 decisions (§3) and record them as ADRs
 Do this before any Codex prompt. Suggested defaults if you want to move fast:
-Auth **Clerk** · Storage **Cloudflare R2** · Transcription **Deepgram** · Vision LLM **GPT-4o** · B-roll **Pexels** · Hosting **Vercel (web) + Fly.io (API + workers)**.
+Auth **Clerk** · Storage **Cloudflare R2** · Transcription **Deepgram** · Vision LLM **Gemini Flash (Google AI Studio free tier — $0, no card)** · B-roll **Pexels** · Hosting **Vercel (web) + Fly.io (API + workers)**.
+> **Free-until-it-works update (4 Dec 2026):** the LLM is Gemini Flash on the free tier, not GPT-4o. GPT-4o would need a $5+ prepaid OpenAI balance; Gemini's free tier is $0. Your Google AI Pro plan does NOT include API usage directly, but it does include $10/month in Google Cloud credits usable toward the Gemini API later — ignore that for now and use the pure free tier first.
 These are the recommendations already in `03-TECH-STACK.md` — change any of them, but write down why.
 
 ### Step 3 — Create API keys (do NOT paste secrets into Codex chat)
@@ -1106,7 +1125,7 @@ Consequences: Clerk handles OAuth + sessions; we store only `clerkUserId` in Pos
 >
 > Set up the ForgeCut monorepo exactly as specified in `00-MASTER.md` §7 and `03-TECH-STACK.md` §4.
 > Turborepo + pnpm, `apps/web` (React + Vite + TS + Tailwind), `apps/api` (Fastify + TS), `packages/shared` (Timeline types + Zod schemas from `00-MASTER.md` §4), `workers/` skeleton, `infra/docker-compose.yml` (Postgres 16, Redis 7, MinIO), `.env.example` (key names only, no values), GitHub Actions CI (typecheck + lint).
-> Decisions already made (do not re-decide): Auth Clerk, Storage R2, Transcription Deepgram, Vision GPT-4o, B-roll Pexels, Hosting Vercel + Fly.io.
+> Decisions already made (do not re-decide): Auth Clerk, Storage R2, Transcription Deepgram, Vision Gemini Flash (AI Studio free tier), B-roll Pexels, Hosting Vercel + Fly.io.
 > Do NOT build any UI or upload logic yet. Done when: `docker compose up` runs, `pnpm dev` starts web + api, `pnpm typecheck` passes, and login → create project → empty editor shell renders. Update `docs/` with what shipped.
 
 ### Prompt 1 — Phase 1a: Resumable Upload + Ingest
@@ -1172,6 +1191,138 @@ Phase 0: 3–5 days · Phase 1: 2–3 weeks · Phase 2: 2–3 weeks · Phase 3: 
 Total MVP (Phases 0–3): roughly **8–11 weeks** part-time with Codex, faster if you review promptly and keep sessions narrow. The estimate assumes you do Step 1–3 yourself and test each phase on real video before moving on.
 
 <!-- ============ END 05-CODEX-GUIDE.md ============ -->
+
+
+<!-- ============ BEGIN decisions/ADR-001-auth-clerk.md ============ -->
+
+# ADR-001: Auth — Clerk
+Date: 2026-12-04 | Status: Accepted
+
+## Context
+We need login / signup (email + Google) without building auth ourselves.
+
+## Decision
+Use Clerk.
+
+## Alternatives considered
+Supabase Auth (cheaper, pairs with Postgres), Auth0.
+
+## Consequences
+Clerk handles OAuth + sessions. We store only `clerkUserId` in Postgres.
+Free up to 50,000 retained users. Pro is $25/month if we later need MFA / no branding.
+
+<!-- ============ END decisions/ADR-001-auth-clerk.md ============ -->
+
+
+<!-- ============ BEGIN decisions/ADR-002-storage-r2.md ============ -->
+
+# ADR-002: Storage — Cloudflare R2
+Date: 2026-12-04 | Status: Accepted
+
+## Context
+We need to store large raw videos, proxies, thumbnails and exports.
+
+## Decision
+Use Cloudflare R2 (S3-compatible).
+
+## Alternatives considered
+AWS S3 (same API, but charges for downloads).
+
+## Consequences
+Same S3 multipart upload code works. Downloads are free on R2.
+Free: 10 GB storage / month. After that $0.015 / GB-month.
+Needs a card on file to enable, even on the free tier.
+
+<!-- ============ END decisions/ADR-002-storage-r2.md ============ -->
+
+
+<!-- ============ BEGIN decisions/ADR-003-transcription-deepgram.md ============ -->
+
+# ADR-003: Transcription — Deepgram
+Date: 2026-12-04 | Status: Accepted
+
+## Context
+We need word-level transcripts with timestamps for captions and transcript-based cutting.
+
+## Decision
+Use Deepgram (Nova-3, pre-recorded).
+
+## Alternatives considered
+OpenAI Whisper API (cheaper, slower).
+
+## Consequences
+$200 free credit, no card, no expiry — about 43,000 minutes of transcription.
+After that $0.0043 / minute. Billed per second.
+
+<!-- ============ END decisions/ADR-003-transcription-deepgram.md ============ -->
+
+
+<!-- ============ BEGIN decisions/ADR-004-llm-gemini-flash.md ============ -->
+
+# ADR-004: Vision + Planner LLM — Gemini Flash (free tier)
+Date: 2026-12-04 | Status: Accepted
+Supersedes: earlier plan to use GPT-4o.
+
+## Context
+We need one LLM for two jobs: (1) look at keyframes and tag scenes, (2) turn a plain-English prompt into structured Timeline Ops JSON.
+
+## Decision
+Use Gemini Flash via Google AI Studio, on the free tier, for the initial build.
+
+## Alternatives considered
+GPT-4o ($2.50 input / $10 output per 1M tokens, needs a $5+ prepaid OpenAI balance — no free tier).
+
+## Why we changed
+Goal is free until the product works. Gemini's free tier needs no card and gives free input/output on Flash models. ChatGPT Plus and Google AI Pro do NOT include API usage — both are separate billing — so GPT-4o would have been the first paid cost.
+
+## Consequences
+$0 while testing. One provider, one key (`GEMINI_API_KEY`), JSON mode + Zod validation.
+Caveats: free-tier data may be used to improve Google's models — use only our own test footage for now. Rate limits vary by model; check AI Studio and use Flash, not Pro.
+Swap to GPT-4o later by changing one provider + key; the Timeline Ops contract does not change.
+Google AI Pro's $10/month Cloud credit is a later bonus, not needed now.
+
+<!-- ============ END decisions/ADR-004-llm-gemini-flash.md ============ -->
+
+
+<!-- ============ BEGIN decisions/ADR-005-broll-pexels.md ============ -->
+
+# ADR-005: B-roll — Pexels
+Date: 2026-12-04 | Status: Accepted
+
+## Context
+We need stock video clips to insert as B-roll matched to transcript topics.
+
+## Decision
+Use the Pexels API.
+
+## Alternatives considered
+Pixabay.
+
+## Consequences
+Free API for testing. No paid tier needed in the initial build.
+
+<!-- ============ END decisions/ADR-005-broll-pexels.md ============ -->
+
+
+<!-- ============ BEGIN decisions/ADR-006-hosting-vercel-flyio.md ============ -->
+
+# ADR-006: Hosting — Vercel + Fly.io
+Date: 2026-12-04 | Status: Accepted
+
+## Context
+We need somewhere to host the website (React) and somewhere to run the API + video workers.
+
+## Decision
+Vercel for the website, Fly.io for the API + workers.
+
+## Alternatives considered
+Render (single vendor for everything).
+
+## Consequences
+Vercel Hobby: $0, personal / non-commercial use only. Pro is $20/month when we launch commercially.
+Fly.io: $5/month free allowance (returned Nov 2026). Smallest machine $2.19/month running continuously — fits inside the allowance while testing.
+
+<!-- ============ END decisions/ADR-006-hosting-vercel-flyio.md ============ -->
 
 
 ## Appendix — 04-TIMELINE-SCHEMA.json

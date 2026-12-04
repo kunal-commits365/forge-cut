@@ -41,9 +41,28 @@ cp ~/workspace/ai-video-platform/*.md ~/workspace/ai-video-platform/*.json docs/
 git add docs && git commit -m "docs: ForgeCut design pack v1.0" && git push
 ```
 
+> **On Windows PowerShell, the bash commands above will fail.** PowerShell's `mkdir` does not accept `-p` or two folder names at once — that is the error you just hit. Use this instead:
+> ```powershell
+> # You're already in C:\Users\Admin\forge-cut, so just run:
+> mkdir docs
+> mkdir decisions
+> # Or in one line:
+> New-Item -ItemType Directory -Force docs, decisions
+> # Copy the design-pack files: the zip you downloaded is normally in Downloads.
+> # Easiest way: right-click ForgeCut-Design-Pack.zip in Downloads > Extract All,
+> # then select all the files inside, Copy, and Paste them into C:\Users\Admin\forge-cut\docs
+> # Or paste these 3 lines in PowerShell (they use your real Downloads folder, no path to guess):
+> # Expand-Archive -Path "$env:USERPROFILE\Downloads\ForgeCut-Design-Pack.zip" -DestinationPath "$env:USERPROFILE\Downloads\ForgeCut-Design-Pack" -Force
+> # Copy-Item "$env:USERPROFILE\Downloads\ForgeCut-Design-Pack\*.md" docs\
+> # Copy-Item "$env:USERPROFILE\Downloads\ForgeCut-Design-Pack\*.json" docs\
+> git add docs; git commit -m "docs: ForgeCut design pack v1.0"; git push
+> ```
+> Tip: in PowerShell, `;` separates commands (not `&&`), and `cp` is `Copy-Item`. The rest of this guide's commands are bash — run them in Git Bash / WSL if you have it, or ask Codex to translate a command to PowerShell when you hit one.
+
 ### Step 2 — Make the 6 decisions (§3) and record them as ADRs
 Do this before any Codex prompt. Suggested defaults if you want to move fast:
-Auth **Clerk** · Storage **Cloudflare R2** · Transcription **Deepgram** · Vision LLM **GPT-4o** · B-roll **Pexels** · Hosting **Vercel (web) + Fly.io (API + workers)**.
+Auth **Clerk** · Storage **Cloudflare R2** · Transcription **Deepgram** · Vision LLM **Gemini Flash (Google AI Studio free tier — $0, no card)** · B-roll **Pexels** · Hosting **Vercel (web) + Fly.io (API + workers)**.
+> **Free-until-it-works update (4 Dec 2026):** the LLM is Gemini Flash on the free tier, not GPT-4o. GPT-4o would need a $5+ prepaid OpenAI balance; Gemini's free tier is $0. Your Google AI Pro plan does NOT include API usage directly, but it does include $10/month in Google Cloud credits usable toward the Gemini API later — ignore that for now and use the pure free tier first.
 These are the recommendations already in `03-TECH-STACK.md` — change any of them, but write down why.
 
 ### Step 3 — Create API keys (do NOT paste secrets into Codex chat)
@@ -87,7 +106,7 @@ Consequences: Clerk handles OAuth + sessions; we store only `clerkUserId` in Pos
 >
 > Set up the ForgeCut monorepo exactly as specified in `00-MASTER.md` §7 and `03-TECH-STACK.md` §4.
 > Turborepo + pnpm, `apps/web` (React + Vite + TS + Tailwind), `apps/api` (Fastify + TS), `packages/shared` (Timeline types + Zod schemas from `00-MASTER.md` §4), `workers/` skeleton, `infra/docker-compose.yml` (Postgres 16, Redis 7, MinIO), `.env.example` (key names only, no values), GitHub Actions CI (typecheck + lint).
-> Decisions already made (do not re-decide): Auth Clerk, Storage R2, Transcription Deepgram, Vision GPT-4o, B-roll Pexels, Hosting Vercel + Fly.io.
+> Decisions already made (do not re-decide): Auth Clerk, Storage R2, Transcription Deepgram, Vision Gemini Flash (AI Studio free tier), B-roll Pexels, Hosting Vercel + Fly.io.
 > Do NOT build any UI or upload logic yet. Done when: `docker compose up` runs, `pnpm dev` starts web + api, `pnpm typecheck` passes, and login → create project → empty editor shell renders. Update `docs/` with what shipped.
 
 ### Prompt 1 — Phase 1a: Resumable Upload + Ingest
