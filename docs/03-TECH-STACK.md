@@ -17,7 +17,7 @@
 | Backend API | Fastify + TypeScript | Fastify 4/5 |
 | Validation | Zod (shared with frontend) | Zod 3.x |
 | Database | PostgreSQL 16 + JSONB | PG 16 |
-| ORM / migrations | Prisma (or Drizzle — pick one in Phase 0) | — |
+| ORM / migrations | Drizzle (ADR-007) | — |
 | Queue / cache | Redis 7 + BullMQ | BullMQ 5.x |
 | Realtime server | Socket.io (Redis adapter) | Socket.io 4.x |
 | Storage | Cloudflare R2 (S3-compatible) — S3 as fallback | — |
@@ -26,10 +26,10 @@
 | Vision LLM | **Gemini Flash via Google AI Studio — free tier (initial build)** | — |
 | Planner LLM | Same provider (Gemini Flash), JSON mode + Zod validation | — |
 | Stock B-roll | Pexels API | — |
-| Auth | Clerk (or Supabase Auth — pick one in Phase 0) | — |
+| Auth | Clerk (ADR-001) | — |
 | Billing | Stripe | — |
 | Hosting — web | Vercel | — |
-| Hosting — API + workers | Fly.io (or Render — pick one) | — |
+| Hosting — API + workers | Fly.io (ADR-006) | — |
 | Monorepo | Turborepo + pnpm workspaces | — |
 | CI/CD | GitHub Actions | — |
 | Observability | Sentry + structured logs (pino) | — |
@@ -108,12 +108,12 @@
 ## 4. Local Development Setup (Phase 0 target)
 
 ```bash
-# Prerequisites: Node 20+, pnpm, Docker
+# Prerequisites: Node 22.12+, pnpm 10.24.0, Docker Compose 2.20+
 git clone <repo> && cd forge-cut
-cp .env.example .env        # fill: R2/S3 keys, Deepgram, LLM key, Clerk, Stripe (test)
+cp .env.example .env        # if absent; fill Clerk keys for this foundation
 docker compose up -d        # postgres, redis, minio
-pnpm install && pnpm dev    # web :3000, api :4000, workers
-# Seed: pnpm seed  (sample project + fixture video + transcript)
+pnpm install && pnpm db:migrate && pnpm dev    # web :3000, api :4000; workers are skeletons
+# Seed/media fixtures are deferred; create an empty project through the signed-in app.
 ```
 
 **Environment variables (never commit real values):** `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `DEEPGRAM_API_KEY`, `LLM_API_KEY`, `CLERK_SECRET_KEY`, `STRIPE_SECRET_KEY`, `PEXELS_API_KEY`, `SOCKET_SECRET`.
@@ -124,3 +124,6 @@ pnpm install && pnpm dev    # web :3000, api :4000, workers
 - Biggest costs: LLM vision calls (per keyframe — sample keyframes, don't send every frame), transcription (per minute), render compute (per minute of output), storage + egress (R2 mitigates egress).
 - Guardrails: cap keyframes per asset (e.g. 1 per scene, max 60), cap transcript to project assets, render timeout 30 min, proxy-first everywhere.
 - Free tier must be metered server-side (storage, render minutes, exports/month) — see `02-FUNCTIONALITIES.md` F-090–F-092.
+
+## 6. Foundation implementation (2026-12-04)
+See [06-FOUNDATIONS.md](06-FOUNDATIONS.md) for the shipped scope and exact setup. Dependency versions are pinned in package manifests and pnpm-lock.yaml. TypeScript 5.9.3, Tailwind 3.4.18, Zod 3.25.76, Drizzle 0.44.7 and pnpm 10.24.0 are selected. Confirmed providers supersede the historical choice prompts above: Clerk, R2, Deepgram, Gemini Flash (AI Studio), Pexels, Vercel + Fly.io. Drizzle is the single ORM. Default Compose starts infrastructure; the app profile adds web/API.

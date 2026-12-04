@@ -2,7 +2,7 @@
 
 > **Read this file first. It is the single source of truth for every agent (Codex, Muse, human dev) working on this project.**
 > If a decision in another file conflicts with this file, this file wins — update the other file, not this one, unless the user approves the change.
-> Last updated: 2026-12-04 | Status: Design v1.0 — no code yet
+> Last updated: 2026-12-04 | Status: Design v1.0 — foundation scaffold shipped; see 06-FOUNDATIONS.md
 
 ---
 
@@ -158,7 +158,7 @@ apps/web (React + Vite + TS)
 | MongoDB? | **No — defer.** | Spec suggested Mongo OR Postgres+JSONB. Pick Postgres only. Adding Mongo in MVP doubles ops. Transcript/scene index lives in Postgres JSONB + `pg_trgm` / a `transcript_words` table for search. Revisit if transcript search becomes a bottleneck. |
 | Cache / Queue | **Redis + BullMQ** | Queues, job progress, rate-limit, Socket.io adapter. |
 | Storage | **S3-compatible (R2 preferred, S3 fallback)** | Presigned multipart, cheap egress on R2. |
-| Auth | Clerk or Supabase Auth (pick one in Phase 0, see Tech Stack) | Don't build auth. |
+| Auth | Clerk (confirmed; ADR-001) | Don't build auth. |
 | Realtime | Socket.io (rooms per project) | Progress + collaborative presence later. |
 | API | Fastify + TypeScript (not Express) | Faster, built-in validation (Zod/TypeBox), better for high-throughput upload APIs. |
 
@@ -457,13 +457,13 @@ forge-cut/
 
 ---
 
-## 9. Open Decisions (resolve in Phase 0, record as ADRs in `docs/decisions/`)
-1. Auth: Clerk vs Supabase Auth — pick one.
-2. Storage: R2 vs S3 — pick one (recommend R2 for egress).
-3. Transcription: Whisper API vs Deepgram — pick one (recommend Deepgram for word timestamps + speed; Whisper for cost).
-4. Vision LLM: GPT-4o / Gemini / Claude — pick by cost + JSON reliability.
-5. Stock B-roll: Pexels vs Pixabay — pick one.
-6. Hosting: Vercel (web) + Fly.io (API+workers) vs single Render — pick one.
+## 9. Confirmed Decisions (ADRs in repository `decisions/`)
+1. Auth: Clerk — confirmed; see decisions/ADR-001-auth-clerk.md.
+2. Storage: R2 — confirmed; MinIO for local development.
+3. Transcription: Deepgram — confirmed.
+4. Vision/planner LLM: Gemini Flash via Google AI Studio free tier — confirmed.
+5. Stock B-roll: Pexels — confirmed.
+6. Hosting: Vercel (web) + Fly.io (API + workers) — confirmed.
 
 ---
 
@@ -471,3 +471,6 @@ forge-cut/
 - Paste this file (or link it) as the first context in every new agent session: *"Follow `00-MASTER.md`. Do not contradict it. If you need to change a decision, propose it and wait."*
 - Give agents one phase / one feature at a time (see `02-FUNCTIONALITIES.md` for the backlog). Never ask for "the whole app" in one prompt.
 - After each feature, ask the agent to update the relevant doc file with what actually shipped (not what was planned).
+
+### Foundation implementation status (2026-12-04)
+Monorepo, shared Timeline/Zod contracts, Clerk login, owner-scoped project create/list/get, initial timeline persistence, empty shell, local infrastructure and CI are implemented. See [06-FOUNDATIONS.md](06-FOUNDATIONS.md) for setup, verification and explicit deferrals. Phase 0 remains partially complete; reducer, sockets, bucket setup and deployment are not shipped.

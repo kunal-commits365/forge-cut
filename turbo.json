@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["tsconfig.base.json", "eslint.config.js"],
+  "tasks": {
+    "dev": { "cache": false, "persistent": true, "env": ["DATABASE_URL", "CLERK_SECRET_KEY", "CLERK_PUBLISHABLE_KEY", "VITE_CLERK_PUBLISHABLE_KEY", "WEB_ORIGIN", "HOST", "PORT", "API_PROXY_TARGET"] },
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"], "env": ["VITE_CLERK_PUBLISHABLE_KEY"] },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "lint": {}, "test": { "dependsOn": ["^test"], "outputs": [] }
+  }
+}

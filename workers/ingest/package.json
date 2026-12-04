@@ -1,0 +1,13 @@
+{
+  "name": "@forgecut/worker-ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@forgecut/shared": "workspace:*"
+  }
+}
