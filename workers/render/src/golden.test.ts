@@ -37,3 +37,23 @@ for(const f of fixtures)it(f.name,async()=>{
     const [r,g,b]=await readFile(path);expect(r>150?'red':b>150?'blue':g>150?'green':'black').toBe(color);
   }
 },90000);
+it('burns the timed word and applies the same monochrome RGB transform used in preview',async()=>{
+  const {captionLines,gradeMatrix}=await import('@forgecut/shared');
+  let timeline=applyOperation(createEmptyTimeline('looks',{title:'Looks',fps:30,aspectRatio:'16:9'}),{type:'OPEN_TRACKS'});
+  const shot={...blue,startMs:0,endMs:1000,sourceEndMs:1000,filter:{type:'preset' as const,id:'bw',intensity:1}};
+  timeline=applyOperation(timeline,{type:'ADD_CLIP',clip:shot});
+  timeline=applyOperation(timeline,{type:'SET_CAPTIONS',clips:captionLines(shot,[{word:'EDITED',startMs:300,endMs:600}],'hormozi',()=>'line')});
+  const texts:string[]=[],file=join(dir,'looks.mp4');
+  await encode([join(dir,'blue.mp4')],compileRender(timeline,[{id:'blue',hasAudio:true}],texts),file,1000,()=>{},texts);
+  const raw=file+'.rgb';
+  await runBinary(ffmpegPath!,['-v','error','-i',file,'-vf','crop=400:120:760:870,scale=100:30','-pix_fmt','rgb24','-f','rawvideo',raw]);
+  const pixels=await readFile(raw),frameSize=100*30*3,activeTimes:number[]=[];
+  const expected=255*gradeMatrix(shot.filter)![2];
+  for(let i=0;i<pixels.length;i+=frameSize){
+    for(let ch=0;ch<3;ch++)expect(Math.abs(pixels[i+ch]-expected)).toBeLessThan(7);
+    let highlighted=0;for(let j=i;j<i+frameSize;j+=3)if(pixels[j]>160&&pixels[j+1]>150&&pixels[j+2]<130)highlighted++;
+    if(highlighted>5)activeTimes.push(i/frameSize*1000/30);
+  }
+  expect(Math.abs(activeTimes[0]-300)).toBeLessThanOrEqual(80);
+  expect(Math.abs(activeTimes.at(-1)!+1000/30-600)).toBeLessThanOrEqual(80);
+},90000);

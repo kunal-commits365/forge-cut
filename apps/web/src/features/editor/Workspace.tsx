@@ -1,3 +1,5 @@
+import {Looks} from './Looks.js';
+import {defaultGrade} from '@forgecut/shared';
 import {Processing} from './Processing.js';
 import {AiReview} from './AiReview.js';
 import { useEffect,useRef,useState,useCallback } from 'react';
@@ -62,7 +64,7 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
   function add(asset:AssetView){
     const lane=timeline.tracks.find(t=>t.id===track)!;if(!asset.durationMs)return;
     const startMs=Math.max(0,...lane.clips.map(c=>c.endMs)),id=crypto.randomUUID();
-    edit({type:'ADD_CLIP',clip:{id,trackId:track,assetId:asset.id,name:asset.filename,startMs,endMs:startMs+asset.durationMs,sourceStartMs:0,sourceEndMs:asset.durationMs,speed:1,volume:1,opacity:1,kind:lane.type==='audio'?'audio':'video',origin:'upload'}});
+    edit({type:'ADD_CLIP',clip:{id,trackId:track,assetId:asset.id,name:asset.filename,startMs,endMs:startMs+asset.durationMs,sourceStartMs:0,sourceEndMs:asset.durationMs,speed:1,volume:1,opacity:1,filter:lane.type==='video'?defaultGrade:undefined,kind:lane.type==='audio'?'audio':'video',origin:'upload'}});
     store.setState({selectedClipId:id});
   }
   function snap(time:number, lane:string, except:string){
@@ -95,6 +97,7 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
   }
   return <main className="cut"><header><button onClick={()=>void save(false).then(onBack).catch(()=>{})}>‹ Projects</button><h1>{project.title}</h1><span role="status">{status}</span><button className="primary" onClick={()=>void save(true).catch(()=>{})}>Save</button></header>
     <div className="panels"><aside><MediaPanel projectId={project.id} onAssets={setAssets} onAdd={add}/></aside><section><h2>Program monitor</h2><Preview {...{timeline,assets,store,playing}}/><nav><button onClick={toggle}>{playing?'Pause':'Play'}</button><output ref={display}/><label><input type="checkbox" checked={loop} onChange={e=>setLoop(e.target.checked)}/> Loop</label></nav></section></div>
+    <Looks store={store}/>
     <AiReview projectId={project.id} prepare={async()=>{await save(true);return base.current;}} apply={async action=>{
       aiApplying.current=true;store.setState({writeLocked:true});play(false);
       try{
@@ -112,5 +115,5 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
     {!timeline.durationMs&&<p>Empty timeline · Add a clip from Media</p>}{message&&<p role="alert">{message}</p>}
     <div ref={viewport} className="scroll" onScroll={e=>scroll(e.currentTarget.scrollLeft)}><div style={{width:Math.max(width,timeline.durationMs*zoom+100),position:'relative'}}>
     <div className="ruler" aria-label="Scrub timeline" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}} onPointerMove={e=>{if(e.buttons===1)seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}}>{Array.from({length:Math.ceil(width/100)+2},(_,i)=>{const x=(Math.floor(left/100)+i)*100;return <small key={x} style={{left:x}}>{(x/zoom/1000).toFixed(1)}s</small>;})}</div>
-    {timeline.tracks.map(t=><div key={t.id} data-track={t.id} className="lane"><b>{t.name}</b>{t.clips.filter(c=>c.endMs*zoom>=left-60&&c.startMs*zoom<=left+width+60).map(c=><div key={c.id} role="button" aria-label={c.name} className={'segment '+(selected===c.id?'active':'')} style={{left:c.startMs*zoom,width:(c.endMs-c.startMs)*zoom,backgroundImage:assets.find(a=>a.id===c.assetId)?.posterUrl?'linear-gradient(#12121866,#121218bb),url("'+assets.find(a=>a.id===c.assetId)?.posterUrl+'")':undefined}} onPointerDown={e=>{store.setState({selectedClipId:c.id});setTrack(t.id);gesture.current={clip:c,x:e.clientX,edge:(e.target as HTMLElement).dataset.edge||'move'};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{gesture.current=null;}} onPointerUp={finish}><i data-edge="left"/>{c.name}<i data-edge="right"/></div>)}</div>)}<div ref={needle} className="needle"/></div></div></section><Processing projectId={project.id} assets={assets} clip={activeClip} seek={seek} cut={cutSource} saveVersion={async()=>{await save(true);return savedVersion.current;}}/></main>;
+    {timeline.tracks.map(t=><div key={t.id} data-track={t.id} className="lane"><b>{t.name}</b>{t.clips.filter(c=>c.endMs*zoom>=left-60&&c.startMs*zoom<=left+width+60).map(c=><div key={c.id} role="button" aria-label={c.name} className={'segment '+(selected===c.id?'active':'')} style={{left:c.startMs*zoom,width:(c.endMs-c.startMs)*zoom,backgroundImage:assets.find(a=>a.id===c.assetId)?.posterUrl?'linear-gradient(#12121866,#121218bb),url("'+assets.find(a=>a.id===c.assetId)?.posterUrl+'")':undefined}} onPointerDown={e=>{store.setState({selectedClipId:c.id});if(t.type==='video'||t.type==='audio')setTrack(t.id);gesture.current={clip:c,x:e.clientX,edge:(e.target as HTMLElement).dataset.edge||'move'};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{gesture.current=null;}} onPointerUp={finish}><i data-edge="left"/>{c.name}<i data-edge="right"/></div>)}</div>)}<div ref={needle} className="needle"/></div></div></section><Processing projectId={project.id} assets={assets} clip={activeClip} seek={seek} cut={cutSource} saveVersion={async()=>{await save(true);return savedVersion.current;}}/></main>;
 }

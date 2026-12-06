@@ -1,8 +1,9 @@
-import { useEffect,useRef } from 'react';
-import type { AssetView,Timeline,Clip } from '@forgecut/shared';
+import { useEffect,useRef,useId } from 'react';
+import { captionCues,gradeMatrix,type AssetView,type Timeline,type Clip } from '@forgecut/shared';
 import type { editorStore } from './store.js';
 type Store=ReturnType<typeof editorStore>;
 export function Preview({timeline,assets,store,playing}:{timeline:Timeline;assets:AssetView[];store:Store;playing:boolean}){
+  const prefix='grade'+useId().replace(/[^a-z0-9]/gi,'');
   const container=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{
     const render=()=>{
@@ -15,25 +16,31 @@ export function Preview({timeline,assets,store,playing}:{timeline:Timeline;asset
         if(!video)return;
         const url=clip&&assets.find(a=>a.id===clip.assetId)?.proxyUrl;
         video.style.visibility=url&&track.visible&&track.type==='video'?'visible':'hidden';
+        const matrix=gradeMatrix(clip?.filter);
+        if(matrix){const values=[...matrix.slice(0,3),0,0,...matrix.slice(3,6),0,0,...matrix.slice(6),0,0,0,0,0,1,0].join(' ');
+          const element=document.getElementById(prefix+'-m'+index);if(element?.getAttribute('values')!==values)element?.setAttribute('values',values);}
+        video.style.filter=matrix?'url(#'+prefix+'-'+index+')':'none';
         if(!url||!clip){if(!video.paused)video.pause();return;}
         if(video.getAttribute('src')!==url)video.src=url;
         const at=(clip.sourceStartMs+(time-clip.startMs)*clip.speed)/1000;
-        if(Math.abs(video.currentTime-at)>(playing?0.12:0.001))video.currentTime=at;
+        if(Math.abs(video.currentTime-at)>(playing?0.045:0.001))video.currentTime=at;
         video.volume=track.muted?0:clip.volume;video.playbackRate=clip.speed;
         if(playing&&video.paused)void video.play().catch(()=>{});else if(!playing)video.pause();
       });
       if(!caption?.text&&!canvas.current?.dataset.drawn)return;
       const ctx=canvas.current?.getContext('2d');if(!ctx)return;
       ctx.clearRect(0,0,timeline.width,timeline.height);
-      if(caption?.text){const text=caption.text;ctx.font=text.fontWeight+' '+text.fontSize+'px '+text.fontFamily;ctx.textAlign='center';ctx.fillStyle=text.color;
-        const at=caption.sourceStartMs+(time-caption.startMs)*caption.speed;
-        const word=text.wordTimings?.find(w=>w.startMs<=at&&at<w.endMs);
-        if(word)ctx.fillStyle=text.highlightColor||text.color;
-        ctx.fillText(word?.word??text.text,timeline.width/2,timeline.height*({bottom:.89,center:.5,top:.12}[text.position]),timeline.width*.95);canvas.current!.dataset.drawn='1';}
+      if(caption?.text)for(const cue of captionCues(caption)){
+        if(time<cue.start||time>=cue.end)continue;
+        ctx.font=(cue.bold?'bold ':'')+cue.size+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.strokeStyle='black';ctx.lineWidth=4;ctx.strokeText(cue.label,timeline.width*cue.x,timeline.height*cue.y);
+        ctx.fillStyle=cue.color;ctx.fillText(cue.label,timeline.width*cue.x,timeline.height*cue.y);canvas.current!.dataset.drawn='1';
+      }
     };
     render();return store.subscribe(render);
-  },[timeline,assets,store,playing]);
+  },[timeline,assets,store,playing,prefix]);
   return <div className="monitor"><div ref={container} style={{aspectRatio:timeline.width+'/'+timeline.height,height:'100%',maxWidth:'100%',position:'relative'}}>
+    <svg width="0" height="0" style={{position:"absolute"}}><defs>{timeline.tracks.map((t,i)=><filter key={t.id} id={prefix+'-'+i} colorInterpolationFilters="sRGB"><feColorMatrix id={prefix+'-m'+i} type="matrix"/></filter>)}</defs></svg>
     {timeline.tracks.map((t,i)=>['video','audio','music'].includes(t.type)&&<video key={t.id} data-layer={i} playsInline preload="auto" style={{visibility:'hidden'}}/>)}
     <canvas ref={canvas} width={timeline.width} height={timeline.height}/></div></div>;
 }

@@ -129,10 +129,24 @@ Consequences: Clerk handles OAuth + sessions; we store only `clerkUserId` in Pos
 > Acceptance: upload talking-head video → transcript appears → cut from transcript → export matches the preview. Add the 5 golden-timeline render tests. Do NOT build AI planning or captions yet. Update `docs/` with what shipped.
 
 ### Prompt 4 — Phase 3: AI Planner + Captions + B-Roll + Versions
-> Attach: `docs/00-MASTER.md` (§4.2), `docs/01-DESIGN-SCREENS.md` (Screens 7, 9, 12), `docs/02-FUNCTIONALITIES.md` (F-040–F-056, F-070–F-073)
+> **SPLIT — do NOT do all of Phase 3 in one PR.** AGENTS.md rule 2 is one feature per PR. Run these as four separate sessions, in order, committing after each:
 >
-> Implement the AI planner (prompt → structured Timeline Ops JSON, Zod-validated, max 2 retries, never a partial apply) + op review UI (per-op Accept/Reject with rationale) + word-synced captions (Hormozi default) + B-roll via Pexels by transcript keyword + version history (preview / restore, diff summary) + LUT presets + audio ducking / loudnorm.
-> Acceptance: the §1 example prompt in `00-MASTER.md` produces an editable timeline, at least one op is rejectable without breaking the timeline, and export matches preview. Update `docs/` with what shipped.
+> **Prompt 4a — Phase 3a: AI Planner + Op Review ONLY (do this first)**
+> Attach: `docs/00-MASTER.md` (§4.2), `docs/01-DESIGN-SCREENS.md` (Screen 7), `docs/02-FUNCTIONALITIES.md` (F-040–F-046)
+> Implement the AI planner (prompt → structured Timeline Ops JSON, Gemini Flash, Zod-validated, max 2 retries, never a partial apply) + op review UI (per-op Accept/Reject with rationale) + AI run history. Do NOT build captions, B-roll, version history, LUTs or audio yet.
+> Acceptance: the §1 example prompt produces ops, at least one op is rejectable without breaking the timeline, and applying the accepted ops creates exactly one new timeline version. Update `docs/` with what shipped.
+>
+> **Prompt 4b — Phase 3b: Captions + Colour (next session)**
+> Attach: `docs/01-DESIGN-SCREENS.md` (Screen 12), `docs/02-FUNCTIONALITIES.md` (F-050–F-052, F-055)
+> Word-synced captions (Hormozi default, Minimal, Karaoke), caption text editing, LUT presets (Warm Cinematic default) + intensity. Acceptance: captions sync ±80ms in preview and export.
+>
+> **Prompt 4c — Phase 3c: B-Roll + Audio (next session)**
+> Attach: `docs/02-FUNCTIONALITIES.md` (F-053–F-054, F-056)
+> B-roll via Pexels by transcript keyword (INSERT_BROLL), audio ducking + loudness normalisation. Acceptance: B-roll inserts at the matched timestamp, music ducks under speech.
+>
+> **Prompt 4d — Phase 3d: Version History (last session)**
+> Attach: `docs/01-DESIGN-SCREENS.md` (Screen 9), `docs/02-FUNCTIONALITIES.md` (F-070–F-073)
+> Version history UI (preview / restore, diff summary). Acceptance: reverting to any earlier version restores the exact timeline, and export after a revert matches preview. Update `docs/` with what shipped.
 
 ---
 

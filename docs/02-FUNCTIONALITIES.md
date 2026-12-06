@@ -167,3 +167,13 @@ See [Transcript indexing and 1080p export](09-INDEX-EXPORT.md) for the shipped t
 ## AI planner implementation status
 
 See [AI planner and operation review](10-AI-PLANNER.md) for F-040–F-042: asynchronous Gemini Flash planning, strict Zod/context validation, two retries maximum, per-operation review, and atomic application of supported cuts/splits/trims/deletes/moves. F-044–F-045 enhancements, captions/B-roll/LUT/audio, and F-070–F-073 version history remain outside this slice. Style references guide pacing only.
+
+## Captions and colour (F-050–F-052, F-055)
+
+Select a video clip and choose **Generate captions**. The editor maps indexed words through the video track’s trims and playback speeds and creates editable lines of up to four words. Generate again to replace the caption track in one undoable edit. Hormozi highlights each word and enlarges it for its first 75 ms. Minimal displays one white word at a time. Karaoke keeps the line visible and highlights the current word.
+
+Click a line’s time to seek. Correct words inline, split a line at its midpoint, merge it with the following line, or nudge it by 100 ms. Saved caption clips carry the edited words and timing into export.
+
+New video clips use Warm Cinematic at 70%. Existing ungraded clips offer an Apply Warm Cinematic button. The colour controls target the selected video clip, falling back to the first video clip. Warm Cinematic, Cool, Black & White and Vivid share an RGB transform between the proxy monitor and export. The intensity slider blends from the original colour at 0% to the full preset at 100%.
+
+The Chromium preview test checked visibility immediately before and at 300 ms and 600 ms. The render golden test decoded every frame of a synthetic 30 fps MP4 and checked word onset and offset against the 80 ms tolerance. On a solid colour fixture the preview and export differed by at most one RGB level for Warm Cinematic at 70% and monochrome at 30% and 100%. Font rasterization and video compression can affect individual pixels. Run `node --import tsx apps/web/tests/looks-parity.mjs` with Playwright Chromium installed, alongside the shared, web and render test suites.

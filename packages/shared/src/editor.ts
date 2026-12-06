@@ -1,6 +1,8 @@
-import type { Clip, Timeline, Track } from './timeline.js';
+import type { Clip, Filter, Timeline, Track } from './timeline.js';
 export type Edit =
   | { type:'BATCH'; operations:Edit[] }
+  | { type:'SET_CAPTIONS'; clips:Clip[] }
+  | { type:'GRADE_CLIP'; clipId:string; filter:Filter }
   | { type:'OPEN_TRACKS' }
   | { type:'RESTORE'; snapshot:Timeline }
   | { type:'ADD_CLIP'; clip:Clip }
@@ -12,7 +14,14 @@ export function applyOperation(timeline:Timeline, op:Edit):Timeline {
   if(op.type==='BATCH')return op.operations.reduce(applyOperation,timeline);
   if(op.type==='RESTORE') return op.snapshot;
   let tracks:Track[]=timeline.tracks;
-  if(op.type==='OPEN_TRACKS'){
+  if(op.type==='SET_CAPTIONS'){
+    const existing=tracks.find(t=>t.id==='caption-1');
+    if(existing&&(existing.locked||existing.type!=='caption'))throw Error('Captions track unavailable');
+    const clips=[...op.clips].sort((a,b)=>a.startMs-b.startMs);
+    if(clips.some((c,i)=>!c.text||c.trackId!=='caption-1'||c.startMs<0||c.endMs<=c.startMs||(i>0&&clips[i-1].endMs>c.startMs)))throw Error('Caption lines must have distinct, positive time ranges');
+    const track:Track=existing??{id:'caption-1',type:'caption',name:'Captions',order:tracks.length+1,visible:true,locked:false,muted:false,clips:[]};
+    tracks=existing?tracks.map(t=>t===existing?{...track,clips}:t):[...tracks,{...track,clips}];
+  }else if(op.type==='OPEN_TRACKS'){
     tracks=[...tracks];
     for(const [id,name,type] of [['video-1','V1','video'],['video-2','V2','video'],['audio-1','A1','audio']] as const){
       if(!tracks.some(t=>t.id===id)) tracks.push({id,name,type,order:tracks.length+1,visible:true,locked:false,muted:false,clips:[]});
@@ -23,6 +32,7 @@ export function applyOperation(timeline:Timeline, op:Edit):Timeline {
     const target=op.type==='MOVE_CLIP'?op.toTrackId:clip.trackId;
     if(!tracks.some(t=>t.id===target)||tracks.some(t=>(t.id===target||t.id===clip.trackId)&&t.locked)) throw Error('Track unavailable');
     let replacements:Clip[]=[];
+    if(op.type==='GRADE_CLIP') replacements=[{...clip,filter:op.filter}];
     if(op.type==='ADD_CLIP') replacements=[clip];
     if(op.type==='MOVE_CLIP') replacements=[{...clip,trackId:target,startMs:op.toStartMs,endMs:op.toStartMs+clip.endMs-clip.startMs}];
     if(op.type==='TRIM_CLIP'){
