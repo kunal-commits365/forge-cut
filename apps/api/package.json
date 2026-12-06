@@ -10,7 +10,8 @@
     "lint": "eslint src",
     "test": "vitest run",
     "test:db": "node --env-file-if-exists=../../.env --import tsx src/db/projects.integration.ts",
-    "db:migrate": "node --env-file-if-exists=../../.env --import tsx src/db/migrate.ts"
+    "db:migrate": "node --env-file-if-exists=../../.env --import tsx src/db/migrate.ts",
+    "test:upload-server": "node --env-file-if-exists=../../.env --import tsx tests/upload-server.ts"
   },
   "dependencies": {
     "@forgecut/shared": "workspace:*",
@@ -20,6 +21,9 @@
     "drizzle-orm": "0.44.7",
     "postgres": "3.4.7",
     "tsx": "4.20.6",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "@forgecut/backend": "workspace:*",
+    "socket.io": "4.8.1",
+    "bullmq": "5.65.1"
   }
 }

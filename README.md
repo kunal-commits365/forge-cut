@@ -22,3 +22,6 @@ pnpm test
 pnpm build
 ```
 
+
+Upload and ingest setup: [docs/07-UPLOAD-INGEST.md](docs/07-UPLOAD-INGEST.md). After installation and migration, run pnpm storage:setup before pnpm dev.
+

@@ -1,3 +1,6 @@
+import { timelineRoutes } from './routes/timeline.js';
+import { assetRoutes } from './routes/assets.js';
+import { attachIngestSocket } from './sockets/ingest.js';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { clerkPlugin, getAuth } from '@clerk/fastify';
@@ -10,6 +13,9 @@ export async function buildApp() {
   const publishableKey = process.env.CLERK_PUBLISHABLE_KEY || process.env.VITE_CLERK_PUBLISHABLE_KEY;
   if (process.env.CLERK_SECRET_KEY && publishableKey) {
     await app.register(clerkPlugin,{publishableKey,secretKey:process.env.CLERK_SECRET_KEY});
+    await app.register(async scope => assetRoutes(scope,req=>getAuth(req).userId));
+    await app.register(async scope=>timelineRoutes(scope,req=>getAuth(req).userId));
+    attachIngestSocket(app);
     await app.register(async scope => projectRoutes(scope,projectRepository,req => {
       const auth = getAuth(req);
       if (!auth.userId) {

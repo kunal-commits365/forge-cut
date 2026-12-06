@@ -4,3 +4,4 @@ packages:
   - workers/*
 onlyBuiltDependencies:
   - esbuild
+  - ffmpeg-static

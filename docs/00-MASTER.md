@@ -474,3 +474,6 @@ forge-cut/
 
 ### Foundation implementation status (2026-12-04)
 Monorepo, shared Timeline/Zod contracts, Clerk login, owner-scoped project create/list/get, initial timeline persistence, empty shell, local infrastructure and CI are implemented. See [06-FOUNDATIONS.md](06-FOUNDATIONS.md) for setup, verification and explicit deferrals. Phase 0 remains partially complete; reducer, sockets, bucket setup and deployment are not shipped.
+
+### Upload/ingest implementation note
+See [07-UPLOAD-INGEST.md](07-UPLOAD-INGEST.md). The logical ingest:{assetId}:1 job identity is encoded as ingest-{assetId}-1 for BullMQ, whose custom IDs cannot contain colons. Server-only database, storage and queue utilities live in packages/backend; packages/shared remains browser-safe. No timeline editing, transcription, AI or export behavior is added in this slice.

@@ -27,6 +27,7 @@ services:
       dockerfile: Dockerfile.minio
     command: server /data --console-address ":9001"
     environment:
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:3000,http://localhost:3100
       MINIO_ROOT_USER: forgecut
       MINIO_ROOT_PASSWORD: forgecut-local-only
     ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
@@ -42,8 +43,11 @@ services:
       context: ..
       dockerfile: infra/Dockerfile.dev
     working_dir: /app
-    command: sh -c "pnpm db:migrate && pnpm --filter @forgecut/api start"
+    command: sh -c "pnpm db:migrate && pnpm storage:setup && pnpm --filter @forgecut/api start"
     environment:
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
       DATABASE_URL: postgres://forgecut:forgecut@postgres:5432/forgecut
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
       CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:-}
@@ -63,6 +67,20 @@ services:
       API_PROXY_TARGET: http://api:4000
     ports: ["127.0.0.1:3000:3000"]
     depends_on: [api]
+  ingest:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.ingest
+    command: pnpm --filter @forgecut/worker-ingest start
+    environment:
+      DATABASE_URL: postgres://forgecut:forgecut@postgres:5432/forgecut
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+    depends_on:
+      api: {condition: service_started}
+      redis: {condition: service_healthy}
+      minio: {condition: service_healthy}
 volumes:
   postgres-data:
   redis-data:

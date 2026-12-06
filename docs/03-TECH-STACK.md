@@ -127,3 +127,6 @@ pnpm install && pnpm db:migrate && pnpm dev    # web :3000, api :4000; workers a
 
 ## 6. Foundation implementation (2026-12-04)
 See [06-FOUNDATIONS.md](06-FOUNDATIONS.md) for the shipped scope and exact setup. Dependency versions are pinned in package manifests and pnpm-lock.yaml. TypeScript 5.9.3, Tailwind 3.4.18, Zod 3.25.76, Drizzle 0.44.7 and pnpm 10.24.0 are selected. Confirmed providers supersede the historical choice prompts above: Clerk, R2, Deepgram, Gemini Flash (AI Studio), Pexels, Vercel + Fly.io. Drizzle is the single ORM. Default Compose starts infrastructure; the app profile adds web/API.
+
+## Upload/ingest dependencies
+BullMQ 5.65.1, Socket.io 4.8.1, AWS S3 SDK 3.958.0, idb 8.0.3 and hash-wasm 4.12.0 are pinned. packages/backend contains server-only DB/storage/queue utilities shared by API and ingest. See [07-UPLOAD-INGEST.md](07-UPLOAD-INGEST.md) for runtime setup and verification.

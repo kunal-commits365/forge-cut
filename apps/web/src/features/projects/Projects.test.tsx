@@ -4,6 +4,7 @@ import { afterEach,expect,it,vi } from 'vitest';
 import { createEmptyTimeline,CreateProjectSchema } from '@forgecut/shared';
 import { Projects } from './Projects.js';
 const {getToken} = vi.hoisted(() => ({getToken:vi.fn(async () => 'test-session-token')}));
+vi.mock('../upload/MediaPanel.js',()=>({MediaPanel:()=>null}));
 vi.mock('@clerk/react',() => ({useAuth:()=>({getToken})}));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it('creates a project with the session token and renders the empty editor',async () => {
@@ -14,9 +15,9 @@ it('creates a project with the session token and renders the empty editor',async
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   fireEvent.change(screen.getByLabelText('Project name'),{target:{value:'First film'}});
   fireEvent.click(screen.getByRole('button',{name:'Create project'}));
-  expect(await screen.findByText('Your editor is ready')).toBeTruthy();
+  expect(await screen.findByText('Program monitor')).toBeTruthy();
   expect(screen.getByLabelText('Timeline').textContent).toContain('Empty timeline');
   expect(fetchMock.mock.calls[1][1]).toMatchObject({method:'POST',headers:{Authorization:'Bearer test-session-token'}});
-  expect(document.querySelector('video')).toBeNull();
+  expect(document.querySelector('video[src]')).toBeNull();
 });
 

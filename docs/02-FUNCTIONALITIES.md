@@ -158,3 +158,6 @@
 2. F-030–F-032, F-060–F-064 (transcript + export)
 3. F-040–F-045, F-050–F-056, F-070–F-073 (AI + captions + versions)
 4. Everything marked Should/Could, in priority order, only after 1–3 are demoable.
+
+## Upload/ingest implementation status
+See [07-UPLOAD-INGEST.md](07-UPLOAD-INGEST.md). This slice implements upload/resume, transfer controls, the per-project limit, ingest metadata, proxy/poster/sprite generation and waveform JSON. Waveform display is in Media until audio tracks exist. F-016 asset rename/delete and F-017 drag-to-timeline remain deferred.

@@ -6,3 +6,7 @@ dist/
 .turbo/
 coverage/
 *.tsbuildinfo
+
+.test-artifacts/
+playwright-report/
+test-results/

@@ -1,0 +1,25 @@
+{
+  "name": "@forgecut/backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./db": "./src/db.ts",
+    "./schema": "./src/schema.ts",
+    "./storage": "./src/storage.ts",
+    "./queue": "./src/queue.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@forgecut/shared": "workspace:*",
+    "@aws-sdk/client-s3": "3.958.0",
+    "@aws-sdk/s3-request-presigner": "3.958.0",
+    "drizzle-orm": "0.44.7",
+    "postgres": "3.4.7",
+    "bullmq": "5.65.1",
+    "ioredis": "5.8.2"
+  }
+}
