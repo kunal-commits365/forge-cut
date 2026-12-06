@@ -29,7 +29,7 @@ export function attachIngestSocket(app:FastifyInstance) {
   const subscriber=redisConnection();
   void subscriber.subscribe(progressChannel).catch(()=>app.log.warn('Progress subscription reconnecting'));
   subscriber.on('message',(_channel,message)=>{
-    try {const event=JSON.parse(message);if(typeof event.projectId==='string')io.to(`project:${event.projectId}`).emit('job:progress',event);}catch{/* ignore malformed messages */}
+    try {const event=JSON.parse(message);if(typeof event.projectId==='string')io.to(`project:${event.projectId}`).emit('job:progress',event);if(event.type==='render'||event.type==='index')io.to(`project:${event.projectId}`).emit(event.status==='done'?(event.type==='render'?'export:done':'index:done'):event.type+':progress',event);}catch{/* ignore malformed messages */}
   });
   app.addHook('preClose',async()=>{io.disconnectSockets(true);});
   app.addHook('onClose',async()=>{subscriber.disconnect();await new Promise<void>(resolve=>io.close(()=>resolve()));});

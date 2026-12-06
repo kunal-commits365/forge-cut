@@ -2,6 +2,18 @@ import {expect,it} from 'vitest';
 import {createEmptyTimeline,type Clip} from '@forgecut/shared';
 import {editorStore} from './store.js';
 
+it('blocks writes during apply and restores the pre-AI timeline in one undo',()=>{
+  const store=editorStore(createEmptyTimeline('ai',{title:'AI',fps:30,aspectRatio:'16:9'}));
+  const before=store.getState().timeline;
+  store.setState({writeLocked:true});
+  store.getState().edit({type:'RESTORE',snapshot:{...before,name:'Ignored'}});
+  expect(store.getState().timeline).toBe(before);
+  store.setState({writeLocked:false});
+  store.getState().edit({type:'RESTORE',snapshot:{...before,name:'AI edit'}});
+  store.getState().history(false);
+  expect(store.getState().timeline).toBe(before);
+});
+
 it('retains 100 undo steps and discards redo after a new edit',()=>{
   const store=editorStore(createEmptyTimeline('history',{title:'History',fps:30,aspectRatio:'16:9'}));
   const state=()=>store.getState();

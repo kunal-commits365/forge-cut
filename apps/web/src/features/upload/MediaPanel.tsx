@@ -23,7 +23,7 @@ export function MediaPanel({projectId,onAssets,onAdd}:{projectId:string;onAssets
     const socket=io({autoConnect:false,transports:['websocket'],auth:async(callback)=>callback({token:await getToken()})});
     socket.on('connect',()=>socket.emit('project:join',projectId,(result:{ok:boolean})=>{if(result.ok)void refresh();else setError('Unable to subscribe to project progress');}));
     socket.on('job:progress',(event:IngestProgress)=>{
-      if(event.projectId!==projectId)return;
+      if(event.type!=='ingest'||event.projectId!==projectId)return;
       setProgress(previous=>({...previous,[event.assetId]:event}));
       if(event.stage==='Ready'||event.stage==='Failed'||event.stage==='Metadata ready')void refresh();
     });

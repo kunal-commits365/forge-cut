@@ -161,3 +161,9 @@
 
 ## Upload/ingest implementation status
 See [07-UPLOAD-INGEST.md](07-UPLOAD-INGEST.md). This slice implements upload/resume, transfer controls, the per-project limit, ingest metadata, proxy/poster/sprite generation and waveform JSON. Waveform display is in Media until audio tracks exist. F-016 asset rename/delete and F-017 drag-to-timeline remain deferred.
+
+See [Transcript indexing and 1080p export](09-INDEX-EXPORT.md) for the shipped transcript, silence review, scene boundaries, render queue and download behavior.
+
+## AI planner implementation status
+
+See [AI planner and operation review](10-AI-PLANNER.md) for F-040–F-042: asynchronous Gemini Flash planning, strict Zod/context validation, two retries maximum, per-operation review, and atomic application of supported cuts/splits/trims/deletes/moves. F-044–F-045 enhancements, captions/B-roll/LUT/audio, and F-070–F-073 version history remain outside this slice. Style references guide pacing only.

@@ -1,3 +1,3 @@
-// Reserved BullMQ index handler. No media processing in foundations.
-export const queueName = 'index' as const;
-
+import { startProcessor } from '@forgecut/backend/processing';
+import { analyze } from './analyze.js';
+await startProcessor('index',analyze);

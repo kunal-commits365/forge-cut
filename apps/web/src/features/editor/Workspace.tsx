@@ -1,3 +1,5 @@
+import {Processing} from './Processing.js';
+import {AiReview} from './AiReview.js';
 import { useEffect,useRef,useState,useCallback } from 'react';
 import { useStore } from 'zustand';
 import { useAuth } from '@clerk/react';
@@ -16,13 +18,16 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
   const [left,scroll]=useState(0),[width,resize]=useState(1200),[message,report]=useState(''),[status,setStatus]=useState('Saved');
   const viewport=useRef<HTMLDivElement>(null),needle=useRef<HTMLDivElement>(null),display=useRef<HTMLOutputElement>(null);
   const {getToken}=useAuth(),base=useRef(timeline.version),queue=useRef(Promise.resolve()),lastCheckpoint=useRef(Date.now());
-  const pendingCheckpoint=useRef(false);
+  const pendingCheckpoint=useRef(false),savedVersion=useRef('');
+  const aiApplying=useRef(false);
   const save=useCallback((explicit:boolean)=>{
     const task=queue.current.then(async()=>{
+      if(aiApplying.current)return;
       const state=store.getState();if(!state.dirty&&!explicit)return;
       setStatus('Saving…');
       const checkpoint=explicit||Date.now()-lastCheckpoint.current>=30000;
-      const result=await requestApi('/api/projects/'+project.id+(checkpoint?'/timeline/versions':'/timeline'),await getToken(),{method:checkpoint?'POST':'PUT',body:JSON.stringify({timeline:state.timeline,base:base.current,checkpoint})}) as {version:number};
+      const result=await requestApi('/api/projects/'+project.id+(checkpoint?'/timeline/versions':'/timeline'),await getToken(),{method:checkpoint?'POST':'PUT',body:JSON.stringify({timeline:state.timeline,base:base.current,checkpoint})}) as {version:number;versionId:string};
+      savedVersion.current=result.versionId;
       base.current=result.version;pendingCheckpoint.current=!checkpoint;if(checkpoint)lastCheckpoint.current=Date.now();
       if(store.getState().timeline===state.timeline){store.setState({dirty:false});setStatus('Saved ✓');}
     });
@@ -64,6 +69,20 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
     const edges=[0,store.getState().playheadMs,...(timeline.tracks.find(t=>t.id===lane)?.clips.filter(c=>c.id!==except).flatMap(c=>[c.startMs,c.endMs])??[])];
     const nearest=edges.reduce((best,x)=>Math.abs(x-time)<Math.abs(best-time)?x:best);return Math.abs(nearest-time)*zoom<=6?nearest:time;
   }
+  const activeClip=timeline.tracks.flatMap(t=>t.clips).find(c=>c.id===selected)??timeline.tracks.flatMap(t=>t.clips).find(c=>c.assetId);
+  function cutSource(ranges:{startMs:number;endMs:number}[]){
+    const c=activeClip;if(!c)return;
+    const ops:Edit[]=[];let right=c.endMs;
+    for(const range of [...ranges].sort((a,b)=>b.startMs-a.startMs)){
+      const start=Math.max(c.startMs,c.startMs+(range.startMs-c.sourceStartMs)/c.speed);
+      const end=Math.min(right,c.startMs+(range.endMs-c.sourceStartMs)/c.speed);
+      if(end<=start)continue;
+      if(end<right)ops.push({type:'SPLIT_CLIP',clipId:c.id,atMs:end,rightId:crypto.randomUUID()});
+      let remove=c.id;if(start>c.startMs){remove=crypto.randomUUID();ops.push({type:'SPLIT_CLIP',clipId:c.id,atMs:start,rightId:remove});}
+      ops.push({type:'DELETE_CLIP',clipId:remove});right=start;
+    }
+    if(ops.length)edit({type:'BATCH',operations:ops});
+  }
   const gesture=useRef<{clip:Clip;x:number;edge:string}|null>(null);
   function finish(e:React.PointerEvent){
     const drag=gesture.current;gesture.current=null;if(!drag)return;
@@ -76,9 +95,22 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
   }
   return <main className="cut"><header><button onClick={()=>void save(false).then(onBack).catch(()=>{})}>‹ Projects</button><h1>{project.title}</h1><span role="status">{status}</span><button className="primary" onClick={()=>void save(true).catch(()=>{})}>Save</button></header>
     <div className="panels"><aside><MediaPanel projectId={project.id} onAssets={setAssets} onAdd={add}/></aside><section><h2>Program monitor</h2><Preview {...{timeline,assets,store,playing}}/><nav><button onClick={toggle}>{playing?'Pause':'Play'}</button><output ref={display}/><label><input type="checkbox" checked={loop} onChange={e=>setLoop(e.target.checked)}/> Loop</label></nav></section></div>
+    <AiReview projectId={project.id} prepare={async()=>{await save(true);return base.current;}} apply={async action=>{
+      aiApplying.current=true;store.setState({writeLocked:true});play(false);
+      try{
+        await queue.current;
+        if(store.getState().dirty)throw Error('Timeline has unsaved changes. Save and generate a new edit.');
+        const previous=store.getState().timeline;
+        const result=await action();
+        if(store.getState().timeline!==previous)throw Error('AI edit was saved, but local edits changed during apply. Reload the project to review the saved version.');
+        base.current=result.timeline.version;savedVersion.current=result.versionId;
+        store.setState({writeLocked:false});store.getState().edit({type:'RESTORE',snapshot:result.timeline});store.setState({dirty:false,playheadMs:0});
+        pendingCheckpoint.current=false;lastCheckpoint.current=Date.now();setStatus('Saved ✓');
+      }finally{aiApplying.current=false;store.setState({writeLocked:false});}
+    }}/>
     <section aria-label="Timeline"><nav><h2>Timeline</h2><select aria-label="Destination track" value={track} onChange={e=>setTrack(e.target.value)}>{timeline.tracks.filter(t=>['audio','video'].includes(t.type)).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><button onClick={split}>Split (S)</button><button onClick={remove}>Ripple delete</button><button onClick={()=>store.getState().history(false)}>Undo</button><button onClick={()=>store.getState().history(true)}>Redo</button><label>Zoom <input type="range" min=".002" max="1" step=".002" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label></nav>
     {!timeline.durationMs&&<p>Empty timeline · Add a clip from Media</p>}{message&&<p role="alert">{message}</p>}
     <div ref={viewport} className="scroll" onScroll={e=>scroll(e.currentTarget.scrollLeft)}><div style={{width:Math.max(width,timeline.durationMs*zoom+100),position:'relative'}}>
     <div className="ruler" aria-label="Scrub timeline" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}} onPointerMove={e=>{if(e.buttons===1)seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}}>{Array.from({length:Math.ceil(width/100)+2},(_,i)=>{const x=(Math.floor(left/100)+i)*100;return <small key={x} style={{left:x}}>{(x/zoom/1000).toFixed(1)}s</small>;})}</div>
-    {timeline.tracks.map(t=><div key={t.id} data-track={t.id} className="lane"><b>{t.name}</b>{t.clips.filter(c=>c.endMs*zoom>=left-60&&c.startMs*zoom<=left+width+60).map(c=><div key={c.id} role="button" aria-label={c.name} className={'segment '+(selected===c.id?'active':'')} style={{left:c.startMs*zoom,width:(c.endMs-c.startMs)*zoom,backgroundImage:assets.find(a=>a.id===c.assetId)?.posterUrl?'linear-gradient(#12121866,#121218bb),url("'+assets.find(a=>a.id===c.assetId)?.posterUrl+'")':undefined}} onPointerDown={e=>{store.setState({selectedClipId:c.id});setTrack(t.id);gesture.current={clip:c,x:e.clientX,edge:(e.target as HTMLElement).dataset.edge||'move'};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{gesture.current=null;}} onPointerUp={finish}><i data-edge="left"/>{c.name}<i data-edge="right"/></div>)}</div>)}<div ref={needle} className="needle"/></div></div></section></main>;
+    {timeline.tracks.map(t=><div key={t.id} data-track={t.id} className="lane"><b>{t.name}</b>{t.clips.filter(c=>c.endMs*zoom>=left-60&&c.startMs*zoom<=left+width+60).map(c=><div key={c.id} role="button" aria-label={c.name} className={'segment '+(selected===c.id?'active':'')} style={{left:c.startMs*zoom,width:(c.endMs-c.startMs)*zoom,backgroundImage:assets.find(a=>a.id===c.assetId)?.posterUrl?'linear-gradient(#12121866,#121218bb),url("'+assets.find(a=>a.id===c.assetId)?.posterUrl+'")':undefined}} onPointerDown={e=>{store.setState({selectedClipId:c.id});setTrack(t.id);gesture.current={clip:c,x:e.clientX,edge:(e.target as HTMLElement).dataset.edge||'move'};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{gesture.current=null;}} onPointerUp={finish}><i data-edge="left"/>{c.name}<i data-edge="right"/></div>)}</div>)}<div ref={needle} className="needle"/></div></div></section><Processing projectId={project.id} assets={assets} clip={activeClip} seek={seek} cut={cutSource} saveVersion={async()=>{await save(true);return savedVersion.current;}}/></main>;
 }

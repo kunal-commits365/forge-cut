@@ -1,0 +1,14 @@
+# Transcript indexing and 1080p export
+
+Apply the migration with `pnpm db:migrate`, set `DEEPGRAM_API_KEY` in the root environment, and start services with `pnpm dev`. The Compose app profile includes the index and render consumers. New uploads enter the index queue after ingest stores the proxy. For previously ingested assets, choose **Index audio** in Transcript.
+
+The index worker reads the proxy, sends mono 16 kHz PCM to Deepgram for word timestamps, language detection and speaker IDs, and records source times in milliseconds. Ten-minute segments run two at a time. Each successful segment is committed independently to Postgres. Retry skips committed segments. Scene boundaries use a 0.3 FFmpeg scene-change threshold. Silence uses 20 ms RMS windows below −35 dBFS and a 700 ms minimum. Adjacent pauses merge across segment boundaries.
+
+Add an asset to the timeline and select its clip. Search highlights matching words. Click a word to seek and Shift-click a second word to select a range. **Cut selection** maps source time through the clip’s trim and speed and ripple-deletes the range on that track as one undo step. **Review silences** shows source ranges before removal.
+
+**Export 1080p MP4** saves a version and queues an immutable copy. The renderer downloads the referenced project originals into a private temporary directory, compiles a deterministic filter graph, renders H.264/AAC and uploads the MP4. Supported editor operations include trims, cuts, gaps, speed, video track layering, audio volume and track mute. The output canvas follows the timeline aspect ratio. Progress events carry the render stage, percentage and encoding ETA. Export history can renew a 24-hour download URL or retry a failed job using its original snapshot.
+
+The five golden timelines exercise source trimming, hard cuts, a leading gap, an upper video layer, and muted double-speed playback. The tests encode actual MP4s, decode sampled pixels and audio, and verify dimensions, codec and duration within 100 ms. Run them with `pnpm --filter @forgecut/worker-render test`.
+
+The live browser test uses a generated speech WAV at `.test-artifacts/generated-speech.wav` and requires Deepgram access. Set `FORGECUT_SPEECH_TEST=1` and run `pnpm exec playwright test --config playwright.upload.config.ts speech-export.spec.ts` to exercise upload, word selection, cut, render and signed download. Ordinary test runs skip the provider call.
+Local verification passed with generated speech and live Deepgram. Chromium uploaded the fixture, sought to a returned word, removed it, saved the edit, exported, and downloaded through a signed URL. Decoded frames on both sides of the cut matched the mapped proxy samples within the test tolerance. The three-hour checkpoint schedule was tested with a simulated segment failure. Full-length provider throughput has not been benchmarked.

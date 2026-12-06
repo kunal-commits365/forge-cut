@@ -31,5 +31,7 @@ export const deleteObject=(key:string)=>storage.send(new DeleteObjectCommand({Bu
 export async function putObject(key:string,body:import('node:stream').Readable|Uint8Array,contentType:string,contentLength:number) {
   await storage.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:body,ContentType:contentType,ContentLength:contentLength}));
 }
-export const playbackUrl=(key:string)=>getSignedUrl(signing,new GetObjectCommand({Bucket:bucket,Key:key}),{expiresIn:3600});
+export const playbackUrl=(key:string,expiresIn=3600)=>getSignedUrl(signing,new GetObjectCommand({Bucket:bucket,Key:key}),{expiresIn});
 
+
+export const exportDownloadUrl=(key:string)=>getSignedUrl(signing,new GetObjectCommand({Bucket:bucket,Key:key,ResponseContentDisposition:'attachment; filename="forgecut-export.mp4"'}),{expiresIn:86400});

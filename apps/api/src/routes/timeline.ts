@@ -23,9 +23,10 @@ export function timelineRoutes(app:FastifyInstance,owner:(req:FastifyRequest)=>s
       if(timeline.id!==last.timeline.id||timeline.tracks.some(t=>t.clips.some(c=>c.assetId!==null&&(!media.has(c.assetId)||c.sourceEndMs>(media.get(c.assetId)?.durationMs??0)+1))))return reply.code(400).send({error:'Invalid source media'});
       const now=new Date(),snapshot={...timeline,version:base+1,updatedAt:now.toISOString()};
       const label=checkpoint?(parsed.data.label==='Draft'?'Saved timeline':parsed.data.label||'Saved timeline'):'Draft';
+      const versionId=last.label==='Draft'?last.id:randomUUID();
       if(last.label==='Draft')await tx.update(timelineVersions).set({timeline:snapshot,label}).where(eq(timelineVersions.id,last.id));
-      else await tx.insert(timelineVersions).values({id:randomUUID(),projectId:id,versionNumber:last.versionNumber+1,timeline:snapshot,label,source:'user',createdBy:user});
-      return {version:snapshot.version,updatedAt:snapshot.updatedAt};
+      else await tx.insert(timelineVersions).values({id:versionId,projectId:id,versionNumber:last.versionNumber+1,timeline:snapshot,label,source:'user',createdBy:user});
+      return {versionId,version:snapshot.version,updatedAt:snapshot.updatedAt};
     });
   }});
 }

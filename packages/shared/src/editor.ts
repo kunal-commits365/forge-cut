@@ -1,5 +1,6 @@
 import type { Clip, Timeline, Track } from './timeline.js';
 export type Edit =
+  | { type:'BATCH'; operations:Edit[] }
   | { type:'OPEN_TRACKS' }
   | { type:'RESTORE'; snapshot:Timeline }
   | { type:'ADD_CLIP'; clip:Clip }
@@ -8,6 +9,7 @@ export type Edit =
   | { type:'DELETE_CLIP'; clipId:string }
   | { type:'MOVE_CLIP'; clipId:string; toTrackId:string; toStartMs:number };
 export function applyOperation(timeline:Timeline, op:Edit):Timeline {
+  if(op.type==='BATCH')return op.operations.reduce(applyOperation,timeline);
   if(op.type==='RESTORE') return op.snapshot;
   let tracks:Track[]=timeline.tracks;
   if(op.type==='OPEN_TRACKS'){

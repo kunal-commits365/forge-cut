@@ -5,9 +5,15 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "dev": "node --env-file-if-exists=../../.env --import tsx --watch src/index.ts",
+    "start": "node --env-file-if-exists=../../.env --import tsx src/index.ts",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@forgecut/shared": "workspace:*"
+    "@forgecut/shared": "workspace:*",
+    "@forgecut/backend": "workspace:*",
+    "bullmq": "5.65.1",
+    "tsx": "4.20.6"
   }
 }

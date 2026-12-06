@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Transform,Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { eq,sql } from 'drizzle-orm';
 import type { Job } from 'bullmq';
 import { db } from '@forgecut/backend/db';
 import { assets } from '@forgecut/backend/schema';
@@ -46,7 +46,10 @@ export async function ingest(job:Job<{assetId:string}>) {
     for(const [path,key,mime] of [[outputs.proxy,keys.proxyKey,'video/mp4'],[outputs.poster,keys.posterKey,'image/jpeg'],[outputs.sprite,keys.spriteKey,'image/jpeg'],[outputs.waveform,keys.waveformKey,'application/json']]) {
       await putObject(key,createReadStream(path),mime,(await stat(path)).size);
     }
-    await db.update(assets).set({...keys,...info,checksum,status:'indexed',error:null,updatedAt:new Date()}).where(eq(assets.id,asset.id));
+    await db.transaction(async tx=>{
+      await tx.update(assets).set({...keys,...info,checksum,status:'indexed',error:null,updatedAt:new Date()}).where(eq(assets.id,asset.id));
+      await tx.execute(sql`insert into media_indexes(asset_id) values(${asset.id}) on conflict do nothing`);
+    });
     await stage(100,'Ready');
   } catch(error) {
     const final=job.attemptsMade+1 >= (job.opts.attempts || 1);

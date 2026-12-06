@@ -168,15 +168,42 @@ importers:
 
   workers/ai-plan:
     dependencies:
+      '@forgecut/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
       '@forgecut/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      bullmq:
+        specifier: 5.65.1
+        version: 5.65.1
+      tsx:
+        specifier: 4.20.6
+        version: 4.20.6
 
   workers/index:
     dependencies:
+      '@forgecut/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
       '@forgecut/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      bullmq:
+        specifier: 5.65.1
+        version: 5.65.1
+      drizzle-orm:
+        specifier: 0.44.7
+        version: 0.44.7(postgres@3.4.7)
+      ffmpeg-static:
+        specifier: 5.2.0
+        version: 5.2.0
+      ffprobe-static:
+        specifier: 3.1.0
+        version: 3.1.0
+      tsx:
+        specifier: 4.20.6
+        version: 4.20.6
 
   workers/ingest:
     dependencies:
@@ -204,9 +231,27 @@ importers:
 
   workers/render:
     dependencies:
+      '@forgecut/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
       '@forgecut/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      bullmq:
+        specifier: 5.65.1
+        version: 5.65.1
+      drizzle-orm:
+        specifier: 0.44.7
+        version: 0.44.7(postgres@3.4.7)
+      ffmpeg-static:
+        specifier: 5.2.0
+        version: 5.2.0
+      ffprobe-static:
+        specifier: 3.1.0
+        version: 3.1.0
+      tsx:
+        specifier: 4.20.6
+        version: 4.20.6
 
 packages:
 

@@ -3,3 +3,6 @@ export * from './ops.js';
 export * from './projects.js';
 export * from './uploads.js';
 export * from './editor.js';
+
+export * from './render.js';
+export * from './planner.js';

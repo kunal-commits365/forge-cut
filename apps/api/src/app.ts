@@ -1,3 +1,5 @@
+import {processingRoutes} from './routes/processing.js';
+import {aiRoutes} from './routes/ai.js';
 import { timelineRoutes } from './routes/timeline.js';
 import { assetRoutes } from './routes/assets.js';
 import { attachIngestSocket } from './sockets/ingest.js';
@@ -15,6 +17,8 @@ export async function buildApp() {
     await app.register(clerkPlugin,{publishableKey,secretKey:process.env.CLERK_SECRET_KEY});
     await app.register(async scope => assetRoutes(scope,req=>getAuth(req).userId));
     await app.register(async scope=>timelineRoutes(scope,req=>getAuth(req).userId));
+    await app.register(async scope=>processingRoutes(scope,req=>getAuth(req).userId));
+    await app.register(async scope=>aiRoutes(scope,req=>getAuth(req).userId));
     attachIngestSocket(app);
     await app.register(async scope => projectRoutes(scope,projectRepository,req => {
       const auth = getAuth(req);

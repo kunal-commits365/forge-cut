@@ -81,6 +81,20 @@ services:
       api: {condition: service_started}
       redis: {condition: service_healthy}
       minio: {condition: service_healthy}
+  index:
+    extends: {service: ingest}
+    command: pnpm --filter @forgecut/worker-index start
+    environment:
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+  render:
+    extends: {service: ingest}
+    command: pnpm --filter @forgecut/worker-render start
+  ai-plan:
+    extends: {service: ingest}
+    command: pnpm --filter @forgecut/worker-ai-plan start
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
 volumes:
   postgres-data:
   redis-data:

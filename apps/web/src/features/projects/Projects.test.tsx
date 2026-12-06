@@ -1,3 +1,5 @@
+vi.mock('../editor/AiReview.js',()=>({AiReview:()=>null}));
+vi.mock('../editor/Processing.js',()=>({Processing:()=>null}));
 // @vitest-environment jsdom
 import { fireEvent,render,screen,waitFor,cleanup } from '@testing-library/react';
 import { afterEach,expect,it,vi } from 'vitest';

@@ -1,3 +1,4 @@
+import {processingRoutes} from '../src/routes/processing.js';
 import {timelineRoutes} from '../src/routes/timeline.js';
 import {projectRoutes} from '../src/routes/projects.js';
 import {projectRepository} from '../src/services/projects.js';
@@ -17,6 +18,10 @@ const app=Fastify();
 await app.register(async scope=>assetRoutes(scope,req=>req.headers.authorization==='Bearer upload-e2e-session'?'upload-e2e-owner':req.headers.authorization==='Bearer upload-e2e-other'?'upload-e2e-other':null));
 await app.register(async scope=>timelineRoutes(scope,req=>req.headers.authorization==='Bearer upload-e2e-session'?'upload-e2e-owner':null));
 await app.register(async scope=>projectRoutes(scope,projectRepository,req=>req.headers.authorization==='Bearer upload-e2e-session'?'upload-e2e-owner':null));
+await app.register(async scope=>processingRoutes(scope,req=>req.headers.authorization==='Bearer upload-e2e-session'?'upload-e2e-owner':null));
+if(process.env.FORGECUT_SPEECH_TEST==='1'){
+  await import('../../../workers/index/src/index.js');await import('../../../workers/render/src/index.js');
+}
 const io=new Server(app.server);
 io.use((socket,next)=>next(socket.handshake.auth.token==='upload-e2e-session'?undefined:new Error('Unauthorized')));
 io.on('connection',socket=>socket.on('project:join',async(id:string,ack:(value:{ok:boolean})=>void)=>{

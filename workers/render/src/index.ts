@@ -1,3 +1,3 @@
-// Reserved BullMQ render handler. No media processing in foundations.
-export const queueName = 'render' as const;
-
+import { startProcessor } from '@forgecut/backend/processing';
+import { render } from './encode.js';
+await startProcessor('render',render);
