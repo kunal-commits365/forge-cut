@@ -1,3 +1,4 @@
+import {historyRoutes} from './history.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance,FastifyRequest } from 'fastify';
 import { and,eq,desc } from 'drizzle-orm';
@@ -8,6 +9,7 @@ import { assets,projects,timelineVersions } from '../db/schema.js';
 
 const saveSchema=z.object({timeline:TimelineSchema,base:z.number().int().optional(),checkpoint:z.boolean().optional(),label:z.string().trim().min(1).max(120).optional()});
 export function timelineRoutes(app:FastifyInstance,owner:(req:FastifyRequest)=>string|null){
+  app.register(async scope=>historyRoutes(scope,owner));
   for(const method of ['PUT','POST'] as const) app.route<{Params:{id:string}}>({method,url:method==='POST'?'/api/projects/:id/timeline/versions':'/api/projects/:id/timeline',bodyLimit:8*1024*1024,handler:async(req,reply)=>{
     const user=owner(req);
     if(!user)return reply.code(401).send({error:'Sign in to save'});
@@ -23,9 +25,8 @@ export function timelineRoutes(app:FastifyInstance,owner:(req:FastifyRequest)=>s
       if(timeline.id!==last.timeline.id||timeline.tracks.some(t=>t.clips.some(c=>c.assetId!==null&&(!media.has(c.assetId)||c.sourceEndMs>(media.get(c.assetId)?.durationMs??0)+1))))return reply.code(400).send({error:'Invalid source media'});
       const now=new Date(),snapshot={...timeline,version:base+1,updatedAt:now.toISOString()};
       const label=checkpoint?(parsed.data.label==='Draft'?'Saved timeline':parsed.data.label||'Saved timeline'):'Draft';
-      const versionId=last.label==='Draft'?last.id:randomUUID();
-      if(last.label==='Draft')await tx.update(timelineVersions).set({timeline:snapshot,label}).where(eq(timelineVersions.id,last.id));
-      else await tx.insert(timelineVersions).values({id:versionId,projectId:id,versionNumber:last.versionNumber+1,timeline:snapshot,label,source:'user',createdBy:user});
+      const versionId=randomUUID();
+      await tx.insert(timelineVersions).values({id:versionId,projectId:id,versionNumber:last.versionNumber+1,timeline:snapshot,label,source:'user',createdBy:user});
       return {versionId,version:snapshot.version,updatedAt:snapshot.updatedAt};
     });
   }});

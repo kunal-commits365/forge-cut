@@ -187,3 +187,13 @@ For F-056, select **Music** as the destination and add an indexed video containi
 **Normalize export to −14 LUFS** measures the complete edited mix before encoding with loudnorm and a −1.5 dBTP ceiling. Preview includes ducking. Master loudness normalization runs at export. Silent material has no measurable integrated loudness. Stock and mix changes participate in editor save and undo.
 
 Regression fixtures cover exact phrase placement through trim and speed, proxy readiness before insertion, ducking and recovery in an encoded mix, and integrated loudness of the resulting AAC track.
+
+## Version history (F-070–F-073)
+
+Open **Version history** from the editor header. The editor saves pending edits before opening the drawer. Cards appear newest first and show their revision number, label, source, author, timestamp, and a media poster when available. **Older versions** loads the next 20 entries.
+
+**Preview** opens the selected snapshot in a read-only proxy monitor with its own playhead, playback controls, and track list. Closing the drawer returns to the current edit. **Restore** asks for confirmation, then creates a new head from the stored snapshot. Every timeline field is copied except the revision number and update timestamp. The source snapshot and intervening versions remain available. Export immediately after restoring uses the new head’s version ID.
+
+Autosave, explicit save and AI apply now append immutable version rows. Previously overwritten drafts cannot be reconstructed. AI summaries count the accepted operations from the stored run. Manual and restored versions compare clips, track settings and project settings to the preceding snapshot. The API checks project ownership on history reads and locks the project during restore. A stale head returns HTTP 409.
+
+The browser integration fixture saves two different revisions, previews the earlier revision, restores it, checks the complete timeline against the stored snapshot, and compares a decoded export pixel with the historical proxy preview. Run it with the local development database, Redis and object store using `pnpm exec playwright test --config playwright.upload.config.ts version-history.spec.ts`.

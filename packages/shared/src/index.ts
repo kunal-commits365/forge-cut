@@ -9,3 +9,4 @@ export * from './planner.js';
 export * from './looks.js';
 
 export * from './soundtrack.js';
+export * from './versions.js';

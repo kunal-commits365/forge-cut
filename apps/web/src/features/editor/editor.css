@@ -7,3 +7,4 @@
 .ai-review textarea { display: block; width: min(100%, 720px); min-height: 90px; color: inherit; background: #17171d; padding: 10px; border: 1px solid #666; }
 .ai-review li { padding: 12px; margin: 8px 0; border: 1px solid #454550; border-radius: 6px; }
 .ai-review button[aria-pressed=true] { outline: 2px solid #b5a5ff; }
+.version-drawer{margin:0 0 0 auto;width:min(560px,95vw);height:100vh;max-height:100vh;background:#17171e;color:#f4f4fa;padding:18px;overflow:auto}.version-drawer::backdrop{background:#0009}.version-drawer li{padding:12px 0;border-bottom:1px solid #454550}.version-drawer img{vertical-align:middle}
