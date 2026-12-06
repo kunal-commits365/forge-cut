@@ -57,3 +57,27 @@ it('burns the timed word and applies the same monochrome RGB transform used in p
   expect(Math.abs(activeTimes[0]-300)).toBeLessThanOrEqual(80);
   expect(Math.abs(activeTimes.at(-1)!+1000/30-600)).toBeLessThanOrEqual(80);
 },90000);
+it('ducks music only during mapped speech and measures the normalized master',async()=>{
+  const music=join(dir,'tone.wav');
+  await runBinary(ffmpegPath!,['-v','error','-f','lavfi','-i','sine=frequency=330:duration=6',music]);
+  let t=applyOperation(createEmptyTimeline('mix',{title:'Mix',fps:30,aspectRatio:'16:9'}),{type:'OPEN_TRACKS'});
+  const speaker={...red,startMs:2000,endMs:3000,sourceStartMs:0,sourceEndMs:1000};
+  t=applyOperation(t,{type:'ADD_CLIP',clip:speaker});
+  t=applyOperation(t,{type:'ADD_CLIP',clip:{...clip('music','tone',0,6000,'music-1'),kind:'audio'}});
+  t=applyOperation(t,{type:'DUCK_MUSIC',enabled:true,speech:{red:[{startMs:0,endMs:1000}]}});
+  t=applyOperation(t,{type:'NORMALIZE_LOUDNESS',enabled:true});
+  const file=join(dir,'mixed.mp4'),pcm=file+'.pcm';
+  await encode([join(dir,'red.mp4'),music],compileRender(t,[{id:'red',hasAudio:true},{id:'tone',hasAudio:true}]),file,6000,()=>{});
+  await runBinary(ffmpegPath!,['-v','error','-i',file,'-vn','-ac','1','-ar','8000','-f','s16le',pcm]);
+  const bytes=await readFile(pcm);
+  function amplitude(second:number){
+    let re=0,im=0;for(let i=0;i<2000;i++){const sample=bytes.readInt16LE(2*(second*8000+i));const phase=2*Math.PI*330*i/8000;re+=sample*Math.cos(phase);im+=sample*Math.sin(phase);}return Math.hypot(re,im);
+  }
+  expect(amplitude(2.5)/amplitude(1)).toBeCloseTo(.2,1);
+  expect(amplitude(4)/amplitude(1)).toBeCloseTo(1,1);
+  const {execFile}=await import('node:child_process');
+  const {promisify}=await import('node:util');
+  const {stderr}=await promisify(execFile)(ffmpegPath!,['-nostdin','-i',file,'-vn','-af','loudnorm=print_format=json','-f','null','-']);
+  const measured=JSON.parse(stderr.match(/\{[^{}]*"input_i"[^{}]*\}/)![0]);
+  expect(Math.abs(Number(measured.input_i)+14)).toBeLessThanOrEqual(1);
+},90000);

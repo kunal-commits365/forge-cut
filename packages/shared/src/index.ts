@@ -7,3 +7,5 @@ export * from './editor.js';
 export * from './render.js';
 export * from './planner.js';
 export * from './looks.js';
+
+export * from './soundtrack.js';

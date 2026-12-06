@@ -1,8 +1,13 @@
+import {TimelineOpSchema,type TimelineOp} from './ops.js';
+import type {Span} from './soundtrack.js';
 import type { Clip, Filter, Timeline, Track } from './timeline.js';
 export type Edit =
   | { type:'BATCH'; operations:Edit[] }
   | { type:'SET_CAPTIONS'; clips:Clip[] }
   | { type:'GRADE_CLIP'; clipId:string; filter:Filter }
+  | {type:'INSERT_STOCK'; op:Extract<TimelineOp,{type:'INSERT_BROLL'}>; clipId:string; assetDuration:number; name:string}
+  | {type:'DUCK_MUSIC'; enabled:boolean; speech:Record<string,Span[]>}
+  | {type:'NORMALIZE_LOUDNESS'; enabled:boolean}
   | { type:'OPEN_TRACKS' }
   | { type:'RESTORE'; snapshot:Timeline }
   | { type:'ADD_CLIP'; clip:Clip }
@@ -13,6 +18,16 @@ export type Edit =
 export function applyOperation(timeline:Timeline, op:Edit):Timeline {
   if(op.type==='BATCH')return op.operations.reduce(applyOperation,timeline);
   if(op.type==='RESTORE') return op.snapshot;
+  if(op.type==='NORMALIZE_LOUDNESS')return {...timeline,normalizeLoudness:op.enabled};
+  if(op.type==='DUCK_MUSIC')return {...timeline,duckMusic:op.enabled,tracks:timeline.tracks.map(t=>({...t,clips:t.clips.map(c=>
+    c.assetId && Object.hasOwn(op.speech,c.assetId)?{...c,speech:op.speech[c.assetId]}:c)}))};
+  if(op.type==='INSERT_STOCK'){
+    const insert=op.op;TimelineOpSchema.parse(insert);
+    if(insert.atMs+insert.durationMs>timeline.durationMs||insert.sourceStartMs+insert.durationMs>op.assetDuration)throw Error('B-roll extends beyond available footage');
+    return applyOperation(timeline,{type:'ADD_CLIP',clip:{id:op.clipId,assetId:insert.assetId,trackId:insert.trackId,name:op.name,
+      startMs:insert.atMs,endMs:insert.atMs+insert.durationMs,sourceStartMs:insert.sourceStartMs,sourceEndMs:insert.sourceStartMs+insert.durationMs,
+      speed:1,opacity:1,volume:0,kind:'video',origin:'user'}});
+  }
   let tracks:Track[]=timeline.tracks;
   if(op.type==='SET_CAPTIONS'){
     const existing=tracks.find(t=>t.id==='caption-1');
@@ -23,7 +38,7 @@ export function applyOperation(timeline:Timeline, op:Edit):Timeline {
     tracks=existing?tracks.map(t=>t===existing?{...track,clips}:t):[...tracks,{...track,clips}];
   }else if(op.type==='OPEN_TRACKS'){
     tracks=[...tracks];
-    for(const [id,name,type] of [['video-1','V1','video'],['video-2','V2','video'],['audio-1','A1','audio']] as const){
+    for(const [id,name,type] of [['video-1','V1','video'],['video-2','V2','video'],['audio-1','A1','audio'],['music-1','Music','music']] as const){
       if(!tracks.some(t=>t.id===id)) tracks.push({id,name,type,order:tracks.length+1,visible:true,locked:false,muted:false,clips:[]});
     }
   } else {
@@ -49,7 +64,7 @@ export function applyOperation(timeline:Timeline, op:Edit):Timeline {
       let clips=track.clips.filter(c=>op.type==='ADD_CLIP'||c.id!==clip.id);
       if(op.type==='DELETE_CLIP') clips=clips.map(c=>c.startMs>=clip.endMs?{...c,startMs:c.startMs-(clip.endMs-clip.startMs),endMs:c.endMs-(clip.endMs-clip.startMs)}:c);
       for(const c of replacements.filter(c=>c.trackId===track.id)){
-        if(c.kind!==track.type && !(c.kind==='text'&&track.type==='caption')) throw Error('Choose a compatible track');
+        if(c.kind!==track.type && !(track.type==='music'&&c.kind==='audio') && !(c.kind==='text'&&track.type==='caption')) throw Error('Choose a compatible track');
         if(!Number.isFinite(c.endMs+c.startMs)||c.startMs<0||c.endMs<=c.startMs||c.sourceStartMs<0) throw Error('Invalid clip boundary');
         if(clips.some(other=>other.startMs<c.endMs&&c.startMs<other.endMs)) throw Error('Clips cannot overlap on one track');
         clips.push(c);

@@ -71,7 +71,7 @@
 | F-050 | Dynamic captions synced to word timestamps | Must | 3 | Caption word highlights in sync (±80ms) in preview and export |
 | F-051 | Caption styles: Hormozi (word pop + highlight), Minimal, Karaoke | Must | 3 | Switching style re-renders preview instantly; export matches |
 | F-052 | Caption text editing (fix words, split/merge lines, nudge timing) | Should | 3 | Edits persist to the timeline version; export uses edited text |
-| F-053 | B-roll insertion: stock search (Pexels) by transcript keyword | Must | 3 | Search returns relevant clips; insert at playhead / at the matched timestamp |
+| F-053 | B-roll insertion: stock search (Pixabay, with Pexels fallback) by transcript keyword | Must | 3 | Search returns relevant clips; insert at playhead / at the matched timestamp |
 | F-054 | Generative image B-roll (AI image) | Could | 3–4 | Generated image is licensed/cleared for use; stored as a project asset |
 | F-055 | Colour grading: LUT presets + intensity | Must | 3 | Preset + intensity visible in preview and identical in export |
 | F-056 | Audio cleanup: loudness normalisation, ducking under speech | Should | 3 | Normalised export measures −14 LUFS ±1 (target); music ducks audibly under speech |
@@ -177,3 +177,13 @@ Click a line’s time to seek. Correct words inline, split a line at its midpoin
 New video clips use Warm Cinematic at 70%. Existing ungraded clips offer an Apply Warm Cinematic button. The colour controls target the selected video clip, falling back to the first video clip. Warm Cinematic, Cool, Black & White and Vivid share an RGB transform between the proxy monitor and export. The intensity slider blends from the original colour at 0% to the full preset at 100%.
 
 The Chromium preview test checked visibility immediately before and at 300 ms and 600 ms. The render golden test decoded every frame of a synthetic 30 fps MP4 and checked word onset and offset against the 80 ms tolerance. On a solid colour fixture the preview and export differed by at most one RGB level for Warm Cinematic at 70% and monochrome at 30% and 100%. Font rasterization and video compression can affect individual pixels. Run `node --import tsx apps/web/tests/looks-parity.mjs` with Playwright Chromium installed, alongside the shared, web and render test suites.
+
+## Stock B-roll and sound mix
+
+F-053 searches Pixabay first for a word or phrase in the dialogue transcript. Choose a matched timeline timestamp or the playhead, import a result, wait for its project proxy, and choose **Insert B-roll**. Matches account for source trims, timeline placement and playback speed. INSERT_BROLL places a silent editable clip on V2, up to three seconds long, bounded by source and timeline duration. Overlapping V2 clips are rejected. Results link to the video and credit its creator. Set PIXABAY_API_KEY on the API server. Pexels key issuance is paused. If a PEXELS_API_KEY is configured, search uses Pexels when Pixabay is unavailable. Reimporting the same provider and video ID reuses its project asset. Imports use the regular ingest and export pipeline. F-054 generative images remain a separate stretch feature.
+
+For F-056, select **Music** as the destination and add an indexed video containing the music soundtrack. Enable **Duck music under speech** after dialogue indexing completes. The saved timeline records speech intervals in source time and maps them through later trims, moves and speed changes. Muted dialogue is excluded. Music plays at 20% of its clip volume during speech and returns to its original volume in pauses longer than 150 ms. Toggle ducking off and on to include newly added dialogue assets.
+
+**Normalize export to −14 LUFS** measures the complete edited mix before encoding with loudnorm and a −1.5 dBTP ceiling. Preview includes ducking. Master loudness normalization runs at export. Silent material has no measurable integrated loudness. Stock and mix changes participate in editor save and undo.
+
+Regression fixtures cover exact phrase placement through trim and speed, proxy readiness before insertion, ducking and recovery in an encoded mix, and integrated loudness of the resulting AAC track.

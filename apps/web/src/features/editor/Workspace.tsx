@@ -1,3 +1,4 @@
+import {StockAudio} from './StockAudio.js';
 import {Looks} from './Looks.js';
 import {defaultGrade} from '@forgecut/shared';
 import {Processing} from './Processing.js';
@@ -63,8 +64,9 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
   });
   function add(asset:AssetView){
     const lane=timeline.tracks.find(t=>t.id===track)!;if(!asset.durationMs)return;
+    if(lane.type==='music'&&!asset.hasAudio){report('Choose an asset with an audio stream for Music');return;}
     const startMs=Math.max(0,...lane.clips.map(c=>c.endMs)),id=crypto.randomUUID();
-    edit({type:'ADD_CLIP',clip:{id,trackId:track,assetId:asset.id,name:asset.filename,startMs,endMs:startMs+asset.durationMs,sourceStartMs:0,sourceEndMs:asset.durationMs,speed:1,volume:1,opacity:1,filter:lane.type==='video'?defaultGrade:undefined,kind:lane.type==='audio'?'audio':'video',origin:'upload'}});
+    edit({type:'ADD_CLIP',clip:{id,trackId:track,assetId:asset.id,name:asset.filename,startMs,endMs:startMs+asset.durationMs,sourceStartMs:0,sourceEndMs:asset.durationMs,speed:1,volume:1,opacity:1,filter:lane.type==='video'?defaultGrade:undefined,kind:lane.type==='video'?'video':'audio',origin:'upload'}});
     store.setState({selectedClipId:id});
   }
   function snap(time:number, lane:string, except:string){
@@ -98,6 +100,7 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
   return <main className="cut"><header><button onClick={()=>void save(false).then(onBack).catch(()=>{})}>‹ Projects</button><h1>{project.title}</h1><span role="status">{status}</span><button className="primary" onClick={()=>void save(true).catch(()=>{})}>Save</button></header>
     <div className="panels"><aside><MediaPanel projectId={project.id} onAssets={setAssets} onAdd={add}/></aside><section><h2>Program monitor</h2><Preview {...{timeline,assets,store,playing}}/><nav><button onClick={toggle}>{playing?'Pause':'Play'}</button><output ref={display}/><label><input type="checkbox" checked={loop} onChange={e=>setLoop(e.target.checked)}/> Loop</label></nav></section></div>
     <Looks store={store}/>
+    <StockAudio store={store} assets={assets} projectId={project.id}/>
     <AiReview projectId={project.id} prepare={async()=>{await save(true);return base.current;}} apply={async action=>{
       aiApplying.current=true;store.setState({writeLocked:true});play(false);
       try{
@@ -111,7 +114,7 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
         pendingCheckpoint.current=false;lastCheckpoint.current=Date.now();setStatus('Saved ✓');
       }finally{aiApplying.current=false;store.setState({writeLocked:false});}
     }}/>
-    <section aria-label="Timeline"><nav><h2>Timeline</h2><select aria-label="Destination track" value={track} onChange={e=>setTrack(e.target.value)}>{timeline.tracks.filter(t=>['audio','video'].includes(t.type)).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><button onClick={split}>Split (S)</button><button onClick={remove}>Ripple delete</button><button onClick={()=>store.getState().history(false)}>Undo</button><button onClick={()=>store.getState().history(true)}>Redo</button><label>Zoom <input type="range" min=".002" max="1" step=".002" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label></nav>
+    <section aria-label="Timeline"><nav><h2>Timeline</h2><select aria-label="Destination track" value={track} onChange={e=>setTrack(e.target.value)}>{timeline.tracks.filter(t=>['audio','video','music'].includes(t.type)).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><button onClick={split}>Split (S)</button><button onClick={remove}>Ripple delete</button><button onClick={()=>store.getState().history(false)}>Undo</button><button onClick={()=>store.getState().history(true)}>Redo</button><label>Zoom <input type="range" min=".002" max="1" step=".002" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label></nav>
     {!timeline.durationMs&&<p>Empty timeline · Add a clip from Media</p>}{message&&<p role="alert">{message}</p>}
     <div ref={viewport} className="scroll" onScroll={e=>scroll(e.currentTarget.scrollLeft)}><div style={{width:Math.max(width,timeline.durationMs*zoom+100),position:'relative'}}>
     <div className="ruler" aria-label="Scrub timeline" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}} onPointerMove={e=>{if(e.buttons===1)seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}}>{Array.from({length:Math.ceil(width/100)+2},(_,i)=>{const x=(Math.floor(left/100)+i)*100;return <small key={x} style={{left:x}}>{(x/zoom/1000).toFixed(1)}s</small>;})}</div>

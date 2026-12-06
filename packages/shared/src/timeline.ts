@@ -14,6 +14,7 @@ export const TransitionSchema = z.object({ type: z.enum(['fade','cross-dissolve'
 export const ClipSchema = z.object({
   id: z.string().min(1), trackId: z.string().min(1), assetId: z.string().nullable(), name: z.string(),
   startMs: ms, endMs: ms, sourceStartMs: ms, sourceEndMs: ms, speed: z.number().finite().positive(),
+  speech: z.array(z.object({startMs:ms,endMs:ms}).strict().refine(v=>v.endMs>v.startMs)).optional(),
   volume: unit, opacity: unit,
   transform: z.object({ x: z.number().finite(), y: z.number().finite(), scale: z.number().positive(), rotation: z.number().finite() }).strict().optional(),
   filter: FilterSchema.optional(), transitionIn: TransitionSchema.optional(), transitionOut: TransitionSchema.optional(),
@@ -30,6 +31,7 @@ export const TrackSchema = z.object({
 export const TimelineSchema = z.object({
   id: z.string().min(1), version: z.number().int().nonnegative(), name: z.string(), durationMs: ms,
   fps: z.union([z.literal(30),z.literal(60)]), width: z.number().int().positive(), height: z.number().int().positive(),
+  duckMusic:z.boolean().optional(), normalizeLoudness:z.boolean().optional(),
   aspectRatio: z.enum(['9:16','16:9','1:1']), tracks: z.array(TrackSchema),
   createdAt: z.string().datetime(), updatedAt: z.string().datetime(),
 }).strict().superRefine((v, ctx) => {

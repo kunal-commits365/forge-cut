@@ -366,7 +366,7 @@ exports(id, project_id, timeline_version_id, resolution, format,
 ### Phase 3 — AI Planner + Captions + B-Roll + Versions (Weeks 7–10)
 - [ ] AI Planner: prompt → structured Timeline Ops (LLM with JSON mode + Zod validation + retry on invalid JSON), op review UI (accept/reject per op, rationale shown), apply as new version
 - [ ] Caption engine: word-synced captions from transcript, Hormozi/minimal/karaoke styles, style presets
-- [ ] B-roll: stock library search (Pexels API) + generative image (Phase 3 stretch), INSERT_BROLL by transcript keyword
+- [ ] B-roll: stock library search (Pixabay primary, Pexels fallback) + generative image (Phase 3 stretch), INSERT_BROLL by transcript keyword
 - [ ] Version history UI: list, preview, revert, compare (diff summary: "+3 cuts, +1 B-roll")
 - [ ] Audio: ducking, loudness normalisation (`loudnorm`), music track
 - [ ] Colour: LUT presets (warm cinematic, cool, BW), intensity slider
@@ -462,7 +462,7 @@ forge-cut/
 2. Storage: R2 — confirmed; MinIO for local development.
 3. Transcription: Deepgram — confirmed.
 4. Vision/planner LLM: Gemini Flash via Google AI Studio free tier — confirmed.
-5. Stock B-roll: Pexels — confirmed.
+5. Stock B-roll: Pixabay primary, Pexels fallback. See [ADR-005](../decisions/ADR-005-broll-pexels.md).
 6. Hosting: Vercel (web) + Fly.io (API + workers) — confirmed.
 
 ---

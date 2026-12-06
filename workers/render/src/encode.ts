@@ -12,6 +12,27 @@ export async function encode(inputs:string[],graph:string,output:string,duration
   output=resolve(output);inputs=inputs.map(path=>resolve(path));
   for(const [index,text] of captionFiles.entries())await writeFile(join(dirname(output),'caption-'+index+'.txt'),text);
   const script=output+'.graph';
+  // Measure the edited mix, including ducking, before normalizing the export.
+  const target='loudnorm=I=-14:TP=-1.5:LRA=11';
+  if(graph.includes(target)){
+    const analysis=graph.replace(target,target+':print_format=json')+';[outv]nullsink';
+    await writeFile(script,analysis);
+    const report=await new Promise<string>((resolve,reject)=>{
+      const child=spawn(ffmpegPath!,['-nostdin','-hide_banner','-filter_complex_threads','2',...inputs.flatMap(path=>['-protocol_whitelist','file,pipe','-i',path]),'-filter_complex_script',script,'-map','[outa]','-f','null','-'],{cwd:dirname(output),windowsHide:true,stdio:['ignore','ignore','pipe']});
+      const timeout=setTimeout(()=>child.kill('SIGKILL'),Math.max(120000,durationMs*8));
+      let tail='';child.stderr.on('data',chunk=>{tail=(tail+chunk).slice(-16000);});
+      child.on('error',error=>{clearTimeout(timeout);reject(error);});
+      child.on('close',code=>{clearTimeout(timeout);if(code===0)resolve(tail);else reject(Error('Loudness measurement failed'));});
+    });
+    const stats=report.match(/\{[^{}]*"input_i"[^{}]*\}/)?.[0];
+    if(!stats)throw Error('Missing loudness measurement');
+    const measured=JSON.parse(stats);
+    const values=['input_i','input_tp','input_lra','input_thresh','target_offset'].map(key=>Number(measured[key]));
+    if(values.every(Number.isFinite)){
+      const [i,tp,lra,threshold,offset]=values;
+      graph=graph.replace(target,target+':measured_I='+i+':measured_TP='+tp+':measured_LRA='+lra+':measured_thresh='+threshold+':offset='+offset+':linear=true');
+    }
+  }
   await writeFile(script,graph);
   const args=['-nostdin','-v','error','-y','-filter_complex_threads','2',...inputs.flatMap(path=>['-protocol_whitelist','file,pipe','-i',path]),'-filter_complex_script',script,'-map','[outv]','-map','[outa]','-t',String(durationMs/1000),'-c:v','libx264','-threads','2','-preset','veryfast','-crf','20','-c:a','aac','-movflags','+faststart','-progress','pipe:1',output];
   await new Promise<void>((resolve,reject)=>{

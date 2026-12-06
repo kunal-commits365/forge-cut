@@ -25,7 +25,7 @@
 | Transcription | Deepgram (primary) / OpenAI Whisper API (fallback) | — |
 | Vision LLM | **Gemini Flash via Google AI Studio — free tier (initial build)** | — |
 | Planner LLM | Same provider (Gemini Flash), JSON mode + Zod validation | — |
-| Stock B-roll | Pexels API | — |
+| Stock B-roll | Pixabay API | — |
 | Auth | Clerk (ADR-001) | — |
 | Billing | Stripe | — |
 | Hosting — web | Vercel | — |
@@ -73,7 +73,7 @@
 | Speech-to-text | **Deepgram** (primary), Whisper API (fallback) | Deepgram: fast, accurate word timestamps, good price. Whisper: cheaper, slightly slower. Pick by measuring WER on the creator's own footage in Phase 2. |
 | Vision / scene tagging | **Gemini Flash (free tier, Google AI Studio)** | Keyframes in, JSON tags out. Free tier needs no card and gives free input/output on Flash models — ideal until the product works. Caveat: free-tier data may be used to improve Google's models, so use only your own test footage until you switch to paid. Swap to GPT-4o later by changing one provider + key; the Timeline Ops contract does not change. |
 | Planner (prompt → ops) | Same LLM provider (Gemini Flash), **JSON mode**, Zod-validated | One provider = one key, one bill ($0 on the free tier). JSON mode + Zod + max 2 retries is the correctness layer — the model never emits FFmpeg. |
-| Stock B-roll | Pexels API | Free tier, good short-form clips, simple licensing. Pixabay as alternative. |
+| Stock B-roll | Pixabay API | Pexels fallback while new Pexels key issuance is paused (ADR-005). |
 | Generative image | (Phase 3 stretch) provider's image model | Only if stock search can't cover a topic; keep as Could. |
 
 ### Auth, Billing, Hosting
@@ -116,7 +116,7 @@ pnpm install && pnpm db:migrate && pnpm dev    # web :3000, api :4000; workers a
 # Seed/media fixtures are deferred; create an empty project through the signed-in app.
 ```
 
-**Environment variables (never commit real values):** `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `DEEPGRAM_API_KEY`, `LLM_API_KEY`, `CLERK_SECRET_KEY`, `STRIPE_SECRET_KEY`, `PEXELS_API_KEY`, `SOCKET_SECRET`.
+**Environment variables (never commit real values):** `DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `DEEPGRAM_API_KEY`, `LLM_API_KEY`, `CLERK_SECRET_KEY`, `STRIPE_SECRET_KEY`, `PIXABAY_API_KEY`, `PEXELS_API_KEY`, `SOCKET_SECRET`.
 
 ---
 
@@ -126,7 +126,7 @@ pnpm install && pnpm db:migrate && pnpm dev    # web :3000, api :4000; workers a
 - Free tier must be metered server-side (storage, render minutes, exports/month) — see `02-FUNCTIONALITIES.md` F-090–F-092.
 
 ## 6. Foundation implementation (2026-12-04)
-See [06-FOUNDATIONS.md](06-FOUNDATIONS.md) for the shipped scope and exact setup. Dependency versions are pinned in package manifests and pnpm-lock.yaml. TypeScript 5.9.3, Tailwind 3.4.18, Zod 3.25.76, Drizzle 0.44.7 and pnpm 10.24.0 are selected. Confirmed providers supersede the historical choice prompts above: Clerk, R2, Deepgram, Gemini Flash (AI Studio), Pexels, Vercel + Fly.io. Drizzle is the single ORM. Default Compose starts infrastructure; the app profile adds web/API.
+See [06-FOUNDATIONS.md](06-FOUNDATIONS.md) for the shipped scope and exact setup. Dependency versions are pinned in package manifests and pnpm-lock.yaml. TypeScript 5.9.3, Tailwind 3.4.18, Zod 3.25.76, Drizzle 0.44.7 and pnpm 10.24.0 are selected. Confirmed providers supersede the historical choice prompts above: Clerk, R2, Deepgram, Gemini Flash (AI Studio), Pixabay with Pexels fallback, Vercel + Fly.io. Drizzle is the single ORM. Default Compose starts infrastructure; the app profile adds web/API.
 
 ## Upload/ingest dependencies
 BullMQ 5.65.1, Socket.io 4.8.1, AWS S3 SDK 3.958.0, idb 8.0.3 and hash-wasm 4.12.0 are pinned. packages/backend contains server-only DB/storage/queue utilities shared by API and ingest. See [07-UPLOAD-INGEST.md](07-UPLOAD-INGEST.md) for runtime setup and verification.

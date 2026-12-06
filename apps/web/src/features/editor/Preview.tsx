@@ -1,11 +1,12 @@
 import { useEffect,useRef,useId } from 'react';
-import { captionCues,gradeMatrix,type AssetView,type Timeline,type Clip } from '@forgecut/shared';
+import { speechOnTimeline,duckGain,captionCues,gradeMatrix,type AssetView,type Timeline,type Clip } from '@forgecut/shared';
 import type { editorStore } from './store.js';
 type Store=ReturnType<typeof editorStore>;
 export function Preview({timeline,assets,store,playing}:{timeline:Timeline;assets:AssetView[];store:Store;playing:boolean}){
   const prefix='grade'+useId().replace(/[^a-z0-9]/gi,'');
   const container=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{
+    const speech=timeline.duckMusic?speechOnTimeline(timeline):[];
     const render=()=>{
       const time=store.getState().playheadMs;
       let caption:Clip|undefined;
@@ -24,7 +25,7 @@ export function Preview({timeline,assets,store,playing}:{timeline:Timeline;asset
         if(video.getAttribute('src')!==url)video.src=url;
         const at=(clip.sourceStartMs+(time-clip.startMs)*clip.speed)/1000;
         if(Math.abs(video.currentTime-at)>(playing?0.045:0.001))video.currentTime=at;
-        video.volume=track.muted?0:clip.volume;video.playbackRate=clip.speed;
+        video.volume=track.muted?0:clip.volume*(track.type==='music'&&speech.some(s=>s.startMs<=time&&time<s.endMs)?duckGain:1);video.playbackRate=clip.speed;
         if(playing&&video.paused)void video.play().catch(()=>{});else if(!playing)video.pause();
       });
       if(!caption?.text&&!canvas.current?.dataset.drawn)return;

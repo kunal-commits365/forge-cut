@@ -1,3 +1,4 @@
+import {speechOnTimeline,duckGain} from './soundtrack.js';
 import {captionCues,gradeMatrix} from './looks.js';
 import type {Timeline} from './timeline.js';
 export interface RenderInput {id:string;hasAudio:boolean}
@@ -14,6 +15,7 @@ export function compileRender(t:Timeline,inputs:RenderInput[],captionFiles?:stri
   const [w,h]=t.aspectRatio==='16:9'?[1920,1080]:t.aspectRatio==='9:16'?[1080,1920]:[1080,1080];
   const duration=seconds(t.durationMs);
   const graph=['color=c=black:s='+w+'x'+h+':r='+t.fps+':d='+duration+'[v0]','anullsrc=r=48000:cl=stereo,atrim=duration='+duration+'[a0]'];
+  const speech=t.duckMusic?speechOnTimeline(t):[];
   let video=0,audio=0;
   for(const track of t.tracks)for(const c of track.clips){
     if(track.type==='caption' && c.text)continue;
@@ -27,7 +29,10 @@ export function compileRender(t:Timeline,inputs:RenderInput[],captionFiles?:stri
       graph.push('[v'+video+'][layer'+video+']overlay=eof_action=pass:repeatlast=0:enable=\'gte(t,'+seconds(c.startMs)+')*lt(t,'+seconds(c.endMs)+')\'[v'+(++video)+']');
     }
     if(!track.muted&&c.volume&&inputs[i].hasAudio){
-      graph.push('['+i+':a]atrim='+range+',asetpts=PTS-STARTPTS,'+tempo(c.speed)+',volume='+c.volume+',aresample=48000,adelay='+Math.round(c.startMs)+':all=1[a'+(++audio)+']');
+      const spans=track.type==='music'?speech.filter(s=>s.endMs>c.startMs&&s.startMs<c.endMs):[];
+      const active=spans.map(s=>'gte(t,'+seconds(s.startMs-c.startMs)+')*lt(t,'+seconds(s.endMs-c.startMs)+')').join('+');
+      const gain=active?"'if("+active+","+c.volume*duckGain+","+c.volume+")':eval=frame":String(c.volume);
+      graph.push('['+i+':a]atrim='+range+',asetpts=PTS-STARTPTS,'+tempo(c.speed)+',volume='+gain+',aresample=48000,adelay='+Math.round(c.startMs)+':all=1[a'+(++audio)+']');
     }
   }
   for(const track of t.tracks.filter(t=>t.type==='caption'&&t.visible))for(const clip of track.clips){
@@ -40,6 +45,6 @@ export function compileRender(t:Timeline,inputs:RenderInput[],captionFiles?:stri
     }
   }
   graph.push('[v'+video+']format=yuv420p[outv]');
-  graph.push(Array.from({length:audio+1},(_,i)=>'[a'+i+']').join('')+'amix=inputs='+(audio+1)+':normalize=0:duration=first[outa]');
+  graph.push(Array.from({length:audio+1},(_,i)=>'[a'+i+']').join('')+'amix=inputs='+(audio+1)+':normalize=0:duration=first'+(t.normalizeLoudness?',loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000':'')+'[outa]');
   return graph.join(';\n');
 }

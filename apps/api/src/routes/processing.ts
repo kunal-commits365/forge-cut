@@ -1,3 +1,4 @@
+import {stockRoutes} from './stock.js';
 import type {FastifyInstance,FastifyRequest} from 'fastify';
 import {randomUUID} from 'node:crypto';
 import {connection as sql} from '@forgecut/backend/db';
@@ -12,6 +13,7 @@ export function processingRoutes(app:FastifyInstance,user:(r:FastifyRequest)=>st
     const rows=await sql`select id from ${sql(table)} where id=${id} and owner_id=${owner}`;
     if(!rows.length)return reply.code(404).send({error:'Not found'});
   });
+  stockRoutes(app,user);
   app.get<{Params:{id:string}}>('/api/assets/:id/transcript',async req=>{
     const id=req.params.id,[state]=await sql`select status,stage,pct from media_indexes where asset_id=${id}`;
     const parts=await sql`select segment,payload from index_segments where asset_id=${id} order by segment`;
