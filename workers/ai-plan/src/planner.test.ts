@@ -30,8 +30,9 @@ it('uses Gemini JSON mode with a server-side key and rejects truncated output',a
   expect(JSON.parse(fetcher.mock.calls[0][1].body).generationConfig.responseMimeType).toBe('application/json');
 });
 
-it('sends one flat operation schema and leaves bounds to Zod',async()=>{
+it('requires B-roll fields during provider decoding',async()=>{
   const {responseSchema}=await import('./response-schema.js');
-  expect(responseSchema.properties.ops.items.required).toEqual(['type']);
-  expect(JSON.stringify(responseSchema)).not.toMatch(/"(anyOf|oneOf|minimum|maximum|minItems|maxItems)":/);
+  const insert=responseSchema.properties.ops.items.anyOf.find(schema=>schema.properties.type.enum.includes('INSERT_BROLL'));
+  expect(insert?.required).toEqual(['type','trackId','atMs','durationMs','assetId','sourceStartMs','reason']);
+  expect(insert?.additionalProperties).toBe(false);
 });

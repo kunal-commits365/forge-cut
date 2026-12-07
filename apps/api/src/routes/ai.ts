@@ -1,6 +1,7 @@
 import type {FastifyInstance,FastifyRequest} from 'fastify';
 import {randomUUID} from 'node:crypto';
 import {connection as sql} from '@forgecut/backend/db';
+import {plannerMedia} from '@forgecut/backend/planner-media';
 import {applyPlan,PlanOperationError, type PlannerRun} from '@forgecut/shared';
 import {z} from 'zod';
 
@@ -49,9 +50,9 @@ export function aiRoutes(app:FastifyInstance,user:(r:FastifyRequest)=>string|nul
       if(!accepted.length){await tx`update ai_runs set status='rejected',stage='Discarded',accepted='[]'::jsonb where id=${run.id}`;return {discarded:true};}
       const [last]=await tx`select timeline,version_number from timeline_versions where project_id=${req.params.id} order by version_number desc limit 1`;
       if(last.timeline.version!==run.base_version)return reply.code(409).send({error:'Timeline changed since this proposal. Generate a new edit.'});
-      const media=await tx`select id,duration_ms from assets where project_id=${req.params.id}`;
+      const media=await plannerMedia(tx,req.params.id);
       let timeline;
-      try{timeline=applyPlan(last.timeline,run.plan,media.map(a=>({id:a.id,durationMs:a.duration_ms??0})),run.id,accepted);}
+      try{timeline=applyPlan(last.timeline,run.plan,media.assets,run.id,accepted,media.transcript);}
       catch(e){return reply.code(422).send({error:e instanceof Error?e.message:'Invalid edit',failingOp:e instanceof PlanOperationError?e.opIndex:undefined});}
       timeline={...timeline,version:run.base_version+1,updatedAt:new Date().toISOString()};
       const id=randomUUID();

@@ -1,20 +1,22 @@
 # AI planner and operation review
 
-This slice implements F-040, F-041 and F-042. It deliberately excludes captions, stock B-roll, version history UI, colour grading and audio enhancements. The full §1 example in `00-MASTER.md` remains a later Phase 3 acceptance test; this slice can perform its cuts only.
+This slice implements F-040, F-041 and F-042.
 
 ## Use
 
 Apply `pnpm db:migrate`, configure server-side `GEMINI_API_KEY`, and start `pnpm dev`. The `ai-plan` worker also has `start` and `dev` scripts and a Compose app-profile service. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite` and can select another compatible Flash model. No browser key is required.
 
-Add footage to a timeline, then enter a prompt such as “Split the first clip at 5 seconds” or “Cut the pauses from my first video track”. Generate saves the current timeline and sends the prompt and style reference together. Hormozi, Minimal, Cinematic and Podcast are pacing references in this slice, not caption/grade presets. Empty prompts are blocked.
+Add footage to a timeline, then enter a prompt such as “Split the first clip at 5 seconds” or “Cut the pauses from my first video track”. Generate saves the current timeline and sends the prompt and style reference together. An explicit caption style or grade in the prompt takes precedence over the style reference. Empty prompts are blocked.
 
 Generation runs asynchronously in BullMQ. The editor receives project-scoped `job:progress` notifications and reloads the run list on reconnect. Proposed operations show a description, rationale and run confidence. Each defaults to Accept; Reject excludes it. Apply commits the selected operations in original order as exactly one new timeline version. Discard commits no timeline version. Applied snapshots use the ordinary editable timeline and one-step Undo. The latest 20 AI runs are re-viewable; applying an old run again as a new edit is not shipped.
 
 ## Supported operations and boundaries
 
-The planner emits the canonical Timeline Ops JSON, restricted to `CUT_RANGE`, `SPLIT_CLIP`, `TRIM_CLIP`, `DELETE_CLIP`, and `MOVE_CLIP`. These compile to the existing shared editor reducer. `CUT_RANGE` removes intersecting media and closes those media durations on its track, using the same ripple behavior as manual deletion; empty gaps are not removed. Silence timestamps from indexing are supplied as source-time context; the planner maps them through source trim and speed into cuts. It cannot request a new silence analysis threshold in this release.
+The planner emits the canonical Timeline Ops JSON, restricted to `CUT_RANGE`, `SPLIT_CLIP`, `TRIM_CLIP`, `DELETE_CLIP`, `MOVE_CLIP`, `ADD_CAPTION_LAYER`, `INSERT_BROLL` and `APPLY_LUT_FILTER`. These compile to the existing shared editor reducer. `CUT_RANGE` removes intersecting media and closes those media durations on its track, using the same ripple behavior as manual deletion; empty gaps are not removed. Silence timestamps from indexing are supplied as source-time context; the planner maps them through source trim and speed into cuts. It cannot request a new silence analysis threshold in this release.
 
-Other canonical operations remain in the shared contract for later slices but fail this planner's capability validation. No caption, B-roll, LUT, audio, or version-history controls are added. No renderer changes are made by this slice.
+For the full §1 example, place indexed speech on V1 and have supplementary video with a ready proxy in the project. Imported stock and uploaded project videos are available by asset ID and duration. The planner can align an insert on V2 to the requested words after silence cuts. It uses existing project media. Each insert is a separate review decision.
+
+A caption-layer decision generates or replaces the editable Captions track from the surviving V1 words, respecting trims, splits and playback speed. Supported styles are Hormozi, Minimal and Karaoke. A grade decision applies a preset at the proposed intensity to one video clip or the clips on one video track. The example requests the Warm Cinematic preset. Captions, B-roll and grade decisions each have their own rationale and Accept/Reject controls.
 
 Gemini uses REST `generateContent`, JSON MIME mode and a response JSON schema. See Google's [structured-output documentation](https://ai.google.dev/gemini-api/docs/structured-output). Every response must additionally pass strict Zod validation, one-rationale-per-op validation, sequential reducer simulation, track/clip checks, timeline bounds, and project asset/source bounds. Unknown fields and command-shaped outputs are rejected. Generated split IDs are deterministic within a run.
 
@@ -38,6 +40,4 @@ Every route requires project ownership. Apply locks the project and run in a dat
 - `pnpm --filter @forgecut/api test:ai-db`: isolated Postgres fixtures verify authentication/ownership, subset application, concurrent idempotency, rollback, discard, stale bases and asynchronous creation. Requires migrations and a local database; fixture rows are removed afterward.
 - `node --env-file-if-exists=.env --import tsx workers/ai-plan/src/smoke.ts`: optional live Gemini test using synthetic timeline metadata only.
 
-Local unit/UI and database integration checks passed. Live verification on gemini-3.5-flash-lite returned HTTP 200 and one validated CUT_RANGE from 2000 to 4000 ms on the synthetic fixture. Export parity for the full captions/B-roll/grade workflow is outside this slice and has not been claimed.
-
-Gemini receives one flat operation object schema. The worker enforces operation-specific fields, numeric bounds and array lengths with Zod after generation. The live smoke test uses the documented cut-only prompt with a synthetic transcript and prints the provider response.
+The optional live smoke sends the full §1 prompt with synthetic word timings and an available B-roll asset. It checks the edited duration, Hormozi captions, insert timing and warm grade on the resulting timeline.

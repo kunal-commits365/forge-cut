@@ -33,6 +33,26 @@ it('blocks empty prompts and sends prompt, style, and saved base together',async
   expect(prepare).toHaveBeenCalledTimes(1);
   expect(JSON.parse(api.mock.calls.find(c=>c[2]?.method==='POST')![2].body)).toEqual({prompt:'Split at 5 seconds',styleRef:'Podcast',baseVersion:7});
 });
+
+it('retains each caption, B-roll and grade decision when switching review cards',async()=>{
+  const ops=[
+    {type:'ADD_CAPTION_LAYER',trackId:'caption-1',source:'transcript',styleId:'hormozi',wordSync:true},
+    {type:'INSERT_BROLL',trackId:'video-2',assetId:'stock',atMs:500,durationMs:1000,sourceStartMs:0,reason:'Illustrate the topic'},
+    {type:'APPLY_LUT_FILTER',trackId:'video-1',filterId:'warm-cinematic',intensity:.7},
+  ];
+  api.mockResolvedValue([{...proposal,plan:{ops,rationale:['Caption speech','Illustrate databases','Warm the scene'],confidence:.9}}]);
+  render(<AiReview projectId="p" prepare={async()=>1} apply={vi.fn()}/>);
+  const selector=await screen.findByLabelText('Review operation');
+  for(const [index,label] of [/hormozi captions/,/Insert B-roll/,/warm-cinematic/].entries()){
+    fireEvent.change(selector,{target:{value:String(index)}});
+    expect(screen.getByRole('article').textContent).toMatch(label);
+    fireEvent.click(screen.getByRole('button',{name:'Reject'}));
+  }
+  expect((screen.getByRole('button',{name:'Apply 0 of 3 changes'}) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(selector,{target:{value:'1'}});
+  fireEvent.click(screen.getByRole('button',{name:'Accept'}));
+  expect((screen.getByRole('button',{name:'Apply 1 of 3 changes'}) as HTMLButtonElement).disabled).toBe(false);
+});
 it('keeps review visible and reports an atomic apply failure',async()=>{
   api.mockResolvedValue([proposal]);
   render(<AiReview projectId="p" prepare={async()=>1} apply={async()=>{throw Error('Operation 2: clips overlap. No changes applied.');}}/>);

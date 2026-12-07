@@ -11,6 +11,9 @@ export function describeOp(op:TimelineOp){
     case 'TRIM_CLIP':return `Trim ${op.clipId}${op.newStartMs!==undefined?' from '+time(op.newStartMs):''}${op.newEndMs!==undefined?' to '+time(op.newEndMs):''}`;
     case 'SPLIT_CLIP':return `Split ${op.clipId} at ${time(op.atMs)}`;
     case 'DELETE_CLIP':return `Delete ${op.clipId} and close its gap`;
+    case 'ADD_CAPTION_LAYER':return `Generate ${op.styleId} captions from V1${op.wordSync?' with word sync':''}`;
+    case 'INSERT_BROLL':return `Insert B-roll on ${op.trackId} at ${time(op.atMs)} for ${time(op.durationMs)}`;
+    case 'APPLY_LUT_FILTER':return `Grade ${op.clipId??op.trackId} with ${op.filterId} at ${Math.round(op.intensity*100)}%`;
     case 'MOVE_CLIP':return `Move ${op.clipId} to ${op.toTrackId} at ${time(op.toStartMs)}`;
     default:return op.type;
   }

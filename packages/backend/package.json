@@ -8,7 +8,8 @@
     "./schema": "./src/schema.ts",
     "./storage": "./src/storage.ts",
     "./queue": "./src/queue.ts",
-    "./processing": "./src/processing.ts"
+    "./processing": "./src/processing.ts",
+    "./planner-media": "./src/planner-media.ts"
   },
   "scripts": {
     "typecheck": "tsc",

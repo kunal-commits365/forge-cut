@@ -24,12 +24,24 @@ try{
     await sql`insert into ai_runs(id,project_id,owner_id,prompt,base_version,snapshot,status,plan) values(${runId},${id},${owner},'Trim and split',${baseVersion},${JSON.stringify(timeline)}::jsonb,'proposed',${JSON.stringify(plan)}::jsonb)`;
     return runId;
   }
-  const run=await proposal([{type:'TRIM_CLIP',clipId:'clip',newEndMs:1800},{type:'SPLIT_CLIP',clipId:'clip',atMs:1000}],1);
-  const apply=()=>app.inject({method:'POST',url:root+'/'+run+'/apply',headers,payload:{acceptedOpIds:[0]}});
+  const stockId=randomUUID();
+  await sql`insert into assets(id,project_id,owner_id,request_id,filename,mime,size_bytes,original_key,upload_id,duration_ms,status,proxy_key) values(${stockId},${id},${owner},${randomUUID()},'stock.mp4','video/mp4',1,'test','stock',1000,'indexed','test-proxy')`;
+  await sql`insert into media_indexes(asset_id,status) values(${assetId},'done')`;
+  await sql`insert into index_segments(asset_id,segment,payload) values(${assetId},0,'{"words":[{"word":"databases","startMs":300,"endMs":700,"speaker":0}],"silences":[]}')`;
+  const run=await proposal([
+    {type:'TRIM_CLIP',clipId:'clip',newEndMs:1800},{type:'SPLIT_CLIP',clipId:'clip',atMs:1000},
+    {type:'ADD_CAPTION_LAYER',trackId:'caption-1',styleId:'hormozi',source:'transcript',wordSync:true},
+    {type:'INSERT_BROLL',trackId:'video-2',atMs:300,durationMs:400,assetId:stockId,sourceStartMs:0,reason:'Show databases'},
+    {type:'APPLY_LUT_FILTER',trackId:'video-1',filterId:'warm-cinematic',intensity:.7},
+  ],1);
+  const apply=()=>app.inject({method:'POST',url:root+'/'+run+'/apply',headers,payload:{acceptedOpIds:[0,2,3,4]}});
   const [first,second]=await Promise.all([apply(),apply()]);
   assert.equal(first.statusCode,200,first.body);assert.equal(second.statusCode,200,second.body);
   assert.equal(first.json().versionId,second.json().versionId);
   assert.equal(first.json().timeline.tracks[0].clips.length,1);
+  assert.equal(first.json().timeline.tracks[0].clips[0].filter.id,'warm-cinematic');
+  assert.equal(first.json().timeline.tracks[1].clips[0].assetId,stockId);
+  assert.equal(first.json().timeline.tracks.at(-1).clips[0].text.wordTimings[0].word,'databases');
   assert.equal(first.json().timeline.durationMs,1800);
   assert.equal(Number((await sql`select count(*) from timeline_versions where project_id=${id}`)[0].count),2);
   const bad=await proposal([{type:'TRIM_CLIP',clipId:'clip',newEndMs:1600},{type:'DELETE_CLIP',clipId:'unknown'}],2);
