@@ -15,14 +15,20 @@ export function Processing({projectId,clip,assets,seek,cut,saveVersion}:{project
   const refresh=useCallback(async()=>setExports(await api(root+'/exports') as ExportRow[]),[api,root]);
   useEffect(()=>{
     let active=true;select(undefined);extend(undefined);setTranscript(undefined);setReview(false);
-    async function load(){if(assetId){const value=await api('/api/assets/'+assetId+'/transcript') as Transcript;if(active)setTranscript(value);}}
+    let generation=0;
+    async function load(){if(assetId){const request=++generation;const value=await api('/api/assets/'+assetId+'/transcript') as Transcript;if(active&&request===generation)setTranscript(value);}}
     const fail=(e:Error)=>{if(active)setError(e.message);};
     void load().catch(fail);void refresh().catch(fail);
     const socket=io({transports:['websocket'],auth:async cb=>cb({token:await getToken()})});
     socket.on('connect',()=>socket.emit('project:join',projectId,()=>{void load().catch(fail);void refresh().catch(fail);}));
     socket.on('job:progress',event=>{
       if(event.projectId!==projectId)return;
-      if(event.type==='index'&&event.assetId===assetId)void load().catch(fail);
+      if(event.type==='index'&&event.assetId===assetId){
+        if(event.status==='running'&&Number.isFinite(event.pct)){
+          generation++;
+          setTranscript(old=>({words:old?.words??[],silences:old?.silences??[],status:'running',stage:event.stage,pct:event.pct}));
+        }else void load().catch(fail);
+      }
       if(event.type==='render'){if(event.status==='running')setExports(rows=>rows.map(r=>r.id===event.exportId?{...r,...event}:r));else void refresh().catch(fail);}
     });return()=>{active=false;socket.disconnect();};
   },[api,assetId,getToken,projectId,refresh]);
@@ -30,7 +36,9 @@ export function Processing({projectId,clip,assets,seek,cut,saveVersion}:{project
   const selected=words.slice(Math.min(anchor??0,end??anchor??0),Math.max(anchor??0,end??anchor??0)+1);
   const run=(fn:()=>Promise<unknown>)=>{setError('');void fn().catch(e=>setError(e.message));};
   return <section aria-label="Transcript and exports"><h2>Transcript</h2>
-    {assetId&&<p>{transcript?.stage} {transcript?.pct}%</p>}
+        {assetId&&(!transcript?<p role="status">Loading transcript&#8230;</p>:transcript.status==='running'||transcript.status==='queued'?
+      <div className="index-progress"><p role="status">{transcript.status==='queued'?'Queued':'Indexing'}: {transcript.pct}%, {transcript.stage}</p>
+      <progress aria-label="Transcript indexing" max={100} value={transcript.pct}/></div>:<p role="status">{transcript.stage}</p>)}
     {['failed','pending'].includes(transcript?.status??'')&&<button onClick={()=>run(()=>api('/api/assets/'+assetId+'/index',{}))}>Index audio</button>}
     <label>Search transcript <input value={query} onChange={e=>search(e.target.value)}/></label>
     <div style={{maxHeight:180,overflow:'auto'}}>{words.map((w,i)=><button key={i} aria-pressed={anchor!==undefined&&i>=Math.min(anchor,end??anchor)&&i<=Math.max(anchor,end??anchor)} onClick={e=>{if(!e.shiftKey||anchor===undefined)select(i);extend(i);if(clip)seek(clip.startMs+Math.max(0,w.startMs-clip.sourceStartMs)/clip.speed);}}>{i>0&&w.startMs-words[i-1].endMs>=700&&transcript?.silences.some(s=>s.endMs>words[i-1].endMs&&s.startMs<w.startMs)&&<mark aria-label="Silence before word">? </mark>}{query&&w.word.toLowerCase().includes(query.toLowerCase())?<mark>{w.word}</mark>:w.word}</button>)}</div>

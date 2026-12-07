@@ -38,5 +38,6 @@ it('keeps review visible and reports an atomic apply failure',async()=>{
   render(<AiReview projectId="p" prepare={async()=>1} apply={async()=>{throw Error('Operation 2: clips overlap. No changes applied.');}}/>);
   fireEvent.click(await screen.findByRole('button',{name:'Apply 2 of 2 changes'}));
   expect((await screen.findByRole('alert')).textContent).toContain('Operation 2');
+  fireEvent.change(screen.getByLabelText('Review operation'),{target:{value:'1'}});
   expect(screen.getByText('Separate ideas')).toBeTruthy();
 });

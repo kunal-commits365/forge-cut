@@ -19,6 +19,7 @@ export function AiReview({projectId,prepare,apply}:{projectId:string;prepare:()=
   const {getToken}=useAuth();
   const [prompt,setPrompt]=useState(''),[style,setStyle]=useState('Minimal'),[runs,setRuns]=useState<PlannerRun[]>([]);
   const [selected,setSelected]=useState(''),[rejected,setRejected]=useState<number[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [card,setCard]=useState(0);
   const root='/api/projects/'+projectId+'/ai-edit';
   const api=useCallback(async(path:string,body?:unknown)=>requestApi(path,await getToken(),body===undefined?{}:{method:'POST',body:JSON.stringify(body)}),[getToken]);
   const refresh=useCallback(async()=>setRuns(await api(root) as PlannerRun[]),[api,root]);
@@ -32,18 +33,23 @@ export function AiReview({projectId,prepare,apply}:{projectId:string;prepare:()=
     return()=>{active=false;socket.disconnect();};
   },[refresh,getToken,projectId]);
   const run=runs.find(r=>r.id===selected)??runs[0];
+  const index=Math.min(card,Math.max(0,(run?.plan?.ops.length??1)-1));
   const active=runs.some(r=>['queued','running'].includes(r.status));
   const accepted=run?.plan?.ops.map((_,i)=>i).filter(i=>!rejected.includes(i))??[];
   async function perform(fn:()=>Promise<void>){setBusy(true);setError('');try{await fn();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   return <section aria-label="AI edit" className="ai-review"><h2>AI edit</h2>
-    <p>Describe a cut, trim, split, delete, or move. Review every change before applying. Styles guide pacing only in this release.</p>
+    <details key={run?.id??'new'} open={!run?.plan}><summary>Edit prompt</summary>
     <label>Edit prompt<textarea value={prompt} maxLength={4000} placeholder="Cut the pauses from my first video track" onChange={e=>setPrompt(e.target.value)}/></label>
     <label>Style reference<select value={style} onChange={e=>setStyle(e.target.value)}>{['Hormozi','Minimal','Cinematic','Podcast'].map(s=><option key={s}>{s}</option>)}</select></label>
     {!prompt.trim()&&<p>Enter the change you want to make.</p>}
-    <button disabled={busy||active||!prompt.trim()} onClick={()=>void perform(async()=>{const baseVersion=await prepare();const result=await api(root,{prompt:prompt.trim(),styleRef:style,baseVersion}) as {aiRunId:string};setSelected(result.aiRunId);setRejected([]);await refresh();})}>Generate edit</button>
-    {runs.length>0&&<label>AI runs<select value={run?.id??''} disabled={busy} onChange={e=>{setSelected(e.target.value);setRejected([]);setError('');}}>{runs.map(r=><option key={r.id} value={r.id}>{r.prompt} · {r.status}</option>)}</select></label>}
-    {run&&<><p role="status">{run.stage}</p>{run.plan&&<><p>Confidence: {Math.round(run.plan.confidence*100)}%</p><ol>{run.plan.ops.map((op,i)=><li key={run.id+'-'+i}><strong>{describeOp(op)}</strong><p>{run.plan!.rationale[i]}</p>{run.status==='proposed'&&<span role="group" aria-label={'Operation '+(i+1)}><button disabled={busy} aria-pressed={!rejected.includes(i)} onClick={()=>setRejected(ids=>ids.filter(id=>id!==i))}>Accept</button><button disabled={busy} aria-pressed={rejected.includes(i)} onClick={()=>setRejected(ids=>[...new Set([...ids,i])])}>Reject</button></span>}</li>)}</ol></>}
-    {run.status==='proposed'&&<><button disabled={busy||!accepted.length} onClick={()=>void perform(async()=>{await apply(async()=>await api(root+'/'+run.id+'/apply',{acceptedOpIds:accepted}) as {timeline:Timeline;versionId:string});await refresh();})}>Apply {accepted.length} of {run.plan?.ops.length} changes</button><button disabled={busy} onClick={()=>void perform(async()=>{await api(root+'/'+run.id+'/apply',{acceptedOpIds:[]});await refresh();})}>Discard</button></>}</>}
+    <button disabled={busy||active||!prompt.trim()} onClick={()=>void perform(async()=>{const baseVersion=await prepare();const result=await api(root,{prompt:prompt.trim(),styleRef:style,baseVersion}) as {aiRunId:string};setCard(0);setSelected(result.aiRunId);setRejected([]);await refresh();})}>Generate edit</button></details>
+    {runs.length>0&&<label>AI runs<select value={run?.id??''} disabled={busy} onChange={e=>{setCard(0);setSelected(e.target.value);setRejected([]);setError('');}}>{runs.map(r=><option key={r.id} value={r.id}>{r.prompt} · {r.status}</option>)}</select></label>}
+    {run&&<><p role="status">{run.stage}</p>{run.plan&&<div className="op-review">
+      <label>Operation <select aria-label="Review operation" value={index} onChange={e=>setCard(Number(e.target.value))}>{run.plan.ops.map((op,i)=><option key={i} value={i}>{i+1} of {run.plan!.ops.length} / {describeOp(op)}</option>)}</select></label>
+      <article className="op-card"><small>AI / {Math.round(run.plan.confidence*100)}% run confidence</small><strong>{describeOp(run.plan.ops[index])}</strong><p>{run.plan.rationale[index]}</p>
+      {run.status==='proposed'&&<span role="group" aria-label={'Operation '+(index+1)}><button disabled={busy} aria-pressed={!rejected.includes(index)} onClick={()=>setRejected(ids=>ids.filter(id=>id!==index))}>Accept</button><button disabled={busy} aria-pressed={rejected.includes(index)} onClick={()=>setRejected(ids=>[...new Set([...ids,index])])}>Reject</button></span>}</article>
+    </div>}
+    {run.status==='proposed'&&<footer><button disabled={busy||!accepted.length} onClick={()=>void perform(async()=>{await apply(async()=>await api(root+'/'+run.id+'/apply',{acceptedOpIds:accepted}) as {timeline:Timeline;versionId:string});await refresh();})}>Apply {accepted.length} of {run.plan?.ops.length} changes</button><button disabled={busy} onClick={()=>void perform(async()=>{await api(root+'/'+run.id+'/apply',{acceptedOpIds:[]});await refresh();})}>Discard</button></footer>}</>}
     {error&&<p role="alert">{error}</p>}
   </section>;
 }

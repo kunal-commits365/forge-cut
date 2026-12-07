@@ -23,6 +23,8 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
   const viewport=useRef<HTMLDivElement>(null),needle=useRef<HTMLDivElement>(null),display=useRef<HTMLOutputElement>(null);
   const {getToken}=useAuth(),base=useRef(timeline.version),queue=useRef(Promise.resolve()),lastCheckpoint=useRef(Date.now());
   const pendingCheckpoint=useRef(false),savedVersion=useRef('');
+  const tabs=['AI Ops','Captions','Colour'] as const;
+  const [inspector,setInspector]=useState<typeof tabs[number]>('AI Ops');
   const [historyOpen,setHistoryOpen]=useState(false);
   const historyLock=useRef(false);
   const aiApplying=useRef(false);
@@ -117,10 +119,23 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
     pendingCheckpoint.current=false;lastCheckpoint.current=Date.now();setStatus('Saved');
   }
   return <main className="cut">{historyOpen&&<VersionHistory projectId={project.id} assets={assets} close={closeHistory} restore={restore}/>}<header><button onClick={()=>void save(false).then(onBack).catch(()=>{})}>‹ Projects</button><h1>{project.title}</h1><span role="status">{status}</span><button className="primary" onClick={()=>void save(true).catch(()=>{})}>Save</button><button onClick={()=>void openHistory()}>Version history</button></header>
-    <div className="panels"><aside><MediaPanel projectId={project.id} onAssets={setAssets} onAdd={add}/></aside><section><h2>Program monitor</h2><Preview {...{timeline,assets,store,playing}}/><nav><button onClick={toggle}>{playing?'Pause':'Play'}</button><output ref={display}/><label><input type="checkbox" checked={loop} onChange={e=>setLoop(e.target.checked)}/> Loop</label></nav></section></div>
-    <Looks store={store}/>
-    <StockAudio store={store} assets={assets} projectId={project.id}/>
-    <AiReview projectId={project.id} prepare={async()=>{await save(true);return base.current;}} apply={async action=>{
+    <div className="editor-grid">
+      <aside className="library" aria-label="Project media">
+        <MediaPanel projectId={project.id} onAssets={setAssets} onAdd={add}/>
+        <Processing projectId={project.id} assets={assets} clip={activeClip} seek={seek} cut={cutSource} saveVersion={async()=>{await save(!savedVersion.current);return savedVersion.current;}}/>
+        <StockAudio store={store} assets={assets} projectId={project.id}/>
+      </aside>
+      <div className="workbench"><section className="program"><h2>Program monitor</h2><Preview {...{timeline,assets,store,playing}}/><nav><button onClick={toggle}>{playing?'Pause':'Play'}</button><output ref={display}/><label><input type="checkbox" checked={loop} onChange={e=>setLoop(e.target.checked)}/> Loop</label></nav></section><section className="edit-timeline" aria-label="Timeline"><nav><h2>Timeline</h2><select aria-label="Destination track" value={track} onChange={e=>setTrack(e.target.value)}>{timeline.tracks.filter(t=>['audio','video','music'].includes(t.type)).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><button onClick={split}>Split (S)</button><button onClick={remove}>Ripple delete</button><button onClick={()=>store.getState().history(false)}>Undo</button><button onClick={()=>store.getState().history(true)}>Redo</button><label>Zoom <input type="range" min=".002" max="1" step=".002" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label></nav>
+    {!timeline.durationMs&&<p>Empty timeline · Add a clip from Media</p>}{message&&<p role="alert">{message}</p>}
+    <div ref={viewport} className="scroll" onScroll={e=>scroll(e.currentTarget.scrollLeft)}><div style={{width:Math.max(width,timeline.durationMs*zoom+100),position:'relative'}}>
+    <div className="ruler" aria-label="Scrub timeline" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}} onPointerMove={e=>{if(e.buttons===1)seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}}>{Array.from({length:Math.ceil(width/100)+2},(_,i)=>{const x=(Math.floor(left/100)+i)*100;return <small key={x} style={{left:x}}>{(x/zoom/1000).toFixed(1)}s</small>;})}</div>
+    {timeline.tracks.map(t=><div key={t.id} data-track={t.id} className="lane"><b>{t.name}</b>{t.clips.filter(c=>c.endMs*zoom>=left-60&&c.startMs*zoom<=left+width+60).map(c=><div key={c.id} role="button" aria-label={c.name} className={'segment '+(selected===c.id?'active':'')} style={{left:c.startMs*zoom,width:(c.endMs-c.startMs)*zoom,backgroundImage:assets.find(a=>a.id===c.assetId)?.posterUrl?'linear-gradient(#12121866,#121218bb),url("'+assets.find(a=>a.id===c.assetId)?.posterUrl+'")':undefined}} onPointerDown={e=>{store.setState({selectedClipId:c.id});if(t.type==='video'||t.type==='audio')setTrack(t.id);gesture.current={clip:c,x:e.clientX,edge:(e.target as HTMLElement).dataset.edge||'move'};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{gesture.current=null;}} onPointerUp={finish}><i data-edge="left"/>{c.name}<i data-edge="right"/></div>)}</div>)}<div ref={needle} className="needle"/></div></div></section></div>
+      <aside className="inspector" aria-label="Inspector">
+        <div role="tablist" aria-label="Inspector panels">{tabs.map((tab,i)=><button key={tab} id={'tab-'+i} role="tab" aria-selected={inspector===tab} aria-controls={'panel-'+i} tabIndex={inspector===tab?0:-1} onClick={()=>setInspector(tab)} onKeyDown={e=>{
+          const next=e.key==='ArrowRight'?(i+1)%3:e.key==='ArrowLeft'?(i+2)%3:e.key==='Home'?0:e.key==='End'?2:-1;
+          if(next>=0){e.preventDefault();e.stopPropagation();setInspector(tabs[next]);document.getElementById('tab-'+next)?.focus();}
+        }}>{tab}</button>)}</div>
+        <div className="ai-panel" role="tabpanel" id="panel-0" aria-labelledby="tab-0" hidden={inspector!=='AI Ops'}><AiReview projectId={project.id} prepare={async()=>{await save(true);return base.current;}} apply={async action=>{
       aiApplying.current=true;store.setState({writeLocked:true});play(false);
       try{
         await queue.current;
@@ -132,10 +147,8 @@ export function Workspace({project,onBack}:{project:Project;onBack:()=>void}){
         store.setState({writeLocked:false});store.getState().edit({type:'RESTORE',snapshot:result.timeline});store.setState({dirty:false,playheadMs:0});
         pendingCheckpoint.current=false;lastCheckpoint.current=Date.now();setStatus('Saved ✓');
       }finally{aiApplying.current=false;store.setState({writeLocked:false});}
-    }}/>
-    <section aria-label="Timeline"><nav><h2>Timeline</h2><select aria-label="Destination track" value={track} onChange={e=>setTrack(e.target.value)}>{timeline.tracks.filter(t=>['audio','video','music'].includes(t.type)).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><button onClick={split}>Split (S)</button><button onClick={remove}>Ripple delete</button><button onClick={()=>store.getState().history(false)}>Undo</button><button onClick={()=>store.getState().history(true)}>Redo</button><label>Zoom <input type="range" min=".002" max="1" step=".002" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label></nav>
-    {!timeline.durationMs&&<p>Empty timeline · Add a clip from Media</p>}{message&&<p role="alert">{message}</p>}
-    <div ref={viewport} className="scroll" onScroll={e=>scroll(e.currentTarget.scrollLeft)}><div style={{width:Math.max(width,timeline.durationMs*zoom+100),position:'relative'}}>
-    <div className="ruler" aria-label="Scrub timeline" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);play(false);seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}} onPointerMove={e=>{if(e.buttons===1)seek((e.clientX-e.currentTarget.getBoundingClientRect().left)/zoom);}}>{Array.from({length:Math.ceil(width/100)+2},(_,i)=>{const x=(Math.floor(left/100)+i)*100;return <small key={x} style={{left:x}}>{(x/zoom/1000).toFixed(1)}s</small>;})}</div>
-    {timeline.tracks.map(t=><div key={t.id} data-track={t.id} className="lane"><b>{t.name}</b>{t.clips.filter(c=>c.endMs*zoom>=left-60&&c.startMs*zoom<=left+width+60).map(c=><div key={c.id} role="button" aria-label={c.name} className={'segment '+(selected===c.id?'active':'')} style={{left:c.startMs*zoom,width:(c.endMs-c.startMs)*zoom,backgroundImage:assets.find(a=>a.id===c.assetId)?.posterUrl?'linear-gradient(#12121866,#121218bb),url("'+assets.find(a=>a.id===c.assetId)?.posterUrl+'")':undefined}} onPointerDown={e=>{store.setState({selectedClipId:c.id});if(t.type==='video'||t.type==='audio')setTrack(t.id);gesture.current={clip:c,x:e.clientX,edge:(e.target as HTMLElement).dataset.edge||'move'};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{gesture.current=null;}} onPointerUp={finish}><i data-edge="left"/>{c.name}<i data-edge="right"/></div>)}</div>)}<div ref={needle} className="needle"/></div></div></section><Processing projectId={project.id} assets={assets} clip={activeClip} seek={seek} cut={cutSource} saveVersion={async()=>{await save(!savedVersion.current);return savedVersion.current;}}/></main>;
+    }}/></div>
+        {tabs.slice(1).map((tab,i)=><div className="looks-panel" role="tabpanel" key={tab} id={'panel-'+(i+1)} aria-labelledby={'tab-'+(i+1)} hidden={inspector!==tab}><Looks store={store} panel={tab==='Captions'?'captions':'colour'}/></div>)}
+      </aside>
+    </div></main>;
 }

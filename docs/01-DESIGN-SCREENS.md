@@ -179,3 +179,11 @@
 | 12 | Captions Editor | Editor panel | 3 |
 | 13 | Templates | `/templates` | 4 |
 | 14 | Settings | `/settings` | 2–4 |
+
+## Editor layout shipped — Obsidian Pro
+
+The desktop editor fills the available viewport beneath the account and project headers. The left column contains Media, Transcript, export controls, and Stock B-roll / Audio. The centre column keeps the Program monitor above a bottom timeline at least 220 px tall. The timeline header owns the destination track, Split, Ripple delete, Undo, Redo and Zoom. Tracks scroll inside the timeline; long media and caption lists scroll inside their panels.
+
+The right inspector opens on **AI Ops**, alongside **Captions** and **Colour** tabs. During review the prompt folds away. An operation selector brings any proposal directly into the review card. Each card shows the change, its rationale, the run’s confidence and the Accept / Reject decision. Apply shows the accepted count and stays beside Discard. Tab switches preserve the current review.
+
+An empty monitor prompts the editor to add a clip from Media. At an occupied video position, the monitor displays proxy loading or failure status until the playable proxy is ready. The transcript displays the indexing percentage and stage supplied by the existing index job and updates from project-scoped progress events. A terminal event refreshes the indexed words.

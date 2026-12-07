@@ -1,11 +1,11 @@
-﻿import {useState} from 'react';
+import {useState} from 'react';
 import {useAuth} from '@clerk/react';
 import {useStore} from 'zustand';
 import {captionLines,captionStyles,captionText,defaultGrade,gradeNames,type CaptionStyle,type Clip,type WordTiming} from '@forgecut/shared';
 import {requestApi} from '../../lib/api.js';
 import type {editorStore} from './store.js';
 
-export function Looks({store}:{store:ReturnType<typeof editorStore>}){
+export function Looks({store,panel}:{store:ReturnType<typeof editorStore>;panel?:'captions'|'colour'}){
   const timeline=useStore(store,s=>s.timeline),selected=useStore(store,s=>s.selectedClipId);
   const lines=timeline.tracks.find(t=>t.id==='caption-1')?.clips??[];
   const current=useStore(store,s=>lines.find(c=>c.startMs<=s.playheadMs&&c.endMs>s.playheadMs)?.id);
@@ -43,7 +43,7 @@ export function Looks({store}:{store:ReturnType<typeof editorStore>}){
     return {...c,name:text.text,text,startMs:start,endMs:start+duration,sourceStartMs:0,sourceEndMs:duration,speed:1};
   }
   function timelineWords(c:Clip){return (c.text?.wordTimings??[]).map(w=>({...w,startMs:Math.max(c.startMs,c.startMs+(w.startMs-c.sourceStartMs)/c.speed),endMs:Math.min(c.endMs,c.startMs+(w.endMs-c.sourceStartMs)/c.speed)})).filter(w=>w.endMs>w.startMs);}
-  return <section aria-label="Captions and colour"><h2>Captions</h2>
+  return <section aria-label={panel??'Captions and colour'}>{panel!=='colour'&&<><h2>Captions</h2>
     <label>Caption style <select value={style} onChange={e=>act(()=>restyle(e.target.value as CaptionStyle))}>{captionStyles.map(s=><option key={s}>{s}</option>)}</select></label>
     <button disabled={!target||busy} onClick={()=>void generate()}>{busy?'Reading transcript…':lines.length?'Regenerate captions':'Generate captions'}</button>
     {lines.map((c,i)=>{const words=timelineWords(c);return <div key={c.id} aria-current={current===c.id?'time':undefined} style={{borderLeft:current===c.id?'3px solid #b5a5ff':undefined}}>
@@ -57,9 +57,9 @@ export function Looks({store}:{store:ReturnType<typeof editorStore>}){
       <button disabled={!words.length||!lines[i+1]} onClick={()=>act(()=>{const merged=[...words,...timelineWords(lines[i+1])];commit([...lines.slice(0,i),rebuild(c,merged,merged[0].startMs),...lines.slice(i+2)]);})}>Merge next</button>
       {[-100,100].map(ms=><button key={ms} onClick={()=>act(()=>commit(lines.map(line=>line===c?{...c,startMs:c.startMs+ms,endMs:c.endMs+ms}:line)))}>{ms>0?'+':''}{ms} ms</button>)}
     </div>;})}
-    <h2>Colour</h2><p>{target?target.name:'Select a video clip'}</p>
+    </>}{panel!=='captions'&&<><h2>Colour</h2><p>{target?target.name:'Select a video clip'}</p>
     <label>LUT preset <select disabled={!target} value={filter.id} onChange={e=>act(()=>grade(e.target.value,filter.intensity))}>{Object.entries(gradeNames).map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>
     <label>Intensity {Math.round(filter.intensity*100)}% <input type="range" min="0" max="100" disabled={!target} value={Math.round(filter.intensity*100)} onChange={e=>act(()=>grade(filter.id,Number(e.target.value)/100))}/></label>
     {!target?.filter&&<button disabled={!target} onClick={()=>act(()=>grade(filter.id,filter.intensity))}>Apply Warm Cinematic</button>}
-    {error&&<p role="alert">{error}</p>}</section>;
+    </>}{error&&<p role="alert">{error}</p>}</section>;
 }
