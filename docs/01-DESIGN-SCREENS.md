@@ -186,4 +186,6 @@ The desktop editor fills the available viewport beneath the account and project 
 
 The right inspector opens on **AI Ops**, alongside **Captions** and **Colour** tabs. During review the prompt folds away. An operation selector brings any proposal directly into the review card. Each card shows the change, its rationale, the run’s confidence and the Accept / Reject decision. Apply shows the accepted count and stays beside Discard. Tab switches preserve the current review.
 
+The Program monitor fits the complete project frame into the available centre-column space. Its title and playback controls share one row beneath the preview. The timeline starts at 220 px and accommodates a wrapped toolbar, the ruler and the full V1, V2, A1 and Music lanes. A V1 clip can be dragged with the AI panel in view and without scrolling.
+
 An empty monitor prompts the editor to add a clip from Media. At an occupied video position, the monitor displays proxy loading or failure status until the playable proxy is ready. The transcript displays the indexing percentage and stage supplied by the existing index job and updates from project-scoped progress events. A terminal event refreshes the indexed words.

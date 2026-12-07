@@ -27,7 +27,7 @@ body:has(.editor-grid){margin:0}
 .library h2{padding-left:0}
 .editor-grid select,.library input,.looks-panel input,.library video{max-width:100%}
 .library button,.looks-panel button{margin:2px}
-.workbench{display:grid;grid-template-rows:minmax(110px,1fr) minmax(220px,35%);gap:8px}
+.workbench{display:grid;grid-template-rows:minmax(110px,1fr) auto;gap:8px}
 .program,.edit-timeline,.inspector{display:flex;flex-direction:column;overflow:hidden}
 .program>.monitor{position:relative;flex:1;min-height:0;height:auto;overflow:hidden;container-type:size}
 .program>.monitor>div:first-child{max-height:100%;width:auto}
@@ -35,13 +35,20 @@ body:has(.editor-grid){margin:0}
 .monitor-state{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;text-align:center;padding:10px;pointer-events:none;background:#101016;color:#9a9aa8}
 .monitor-state strong{color:#f2f2f5;font-size:15px}
 .program nav,.edit-timeline nav{padding:6px 10px;gap:6px;border-top:1px solid #232330}
+.program{display:grid;grid-template: minmax(0,1fr) auto / auto 1fr}
+.program>.monitor{grid-area:1 / 1 / 2 / -1}
+.program>h2{align-self:center}
+.program>nav{justify-content:flex-end;border:0}
 .program output,.index-progress{font-variant-numeric:tabular-nums}
 .edit-timeline{min-height:220px}
 .edit-timeline nav{flex:none;border-top:0;border-bottom:1px solid #232330}
 .edit-timeline h2{padding:0 4px 0 0}
 .edit-timeline input[type=range]{width:64px;vertical-align:middle}
-.edit-timeline .scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
-.edit-timeline .lane{height:36px}.edit-timeline .segment{height:29px;top:3px;padding:6px}
+.edit-timeline{--lane-height:36px;--ruler-height:28px}
+/* Reserve room for the default lanes and horizontal scrollbar below the toolbar. */
+.edit-timeline .scroll{flex:1 1 auto;min-height:0;height:auto;max-height:calc(var(--ruler-height) + 4 * var(--lane-height) + 16px);overflow:auto;scrollbar-width:thin}
+.edit-timeline .ruler{height:var(--ruler-height)}
+.edit-timeline .lane{height:var(--lane-height)}.edit-timeline .segment{height:29px;top:3px;padding:6px}
 .edit-timeline .lane b{z-index:1;background:#121218bb}
 .inspector [role=tablist]{display:flex;flex:none;padding:6px;gap:2px;border-bottom:1px solid #232330}
 .inspector [role=tab]{flex:1;background:transparent;border:0;color:#aaaab6;padding:8px 2px}
