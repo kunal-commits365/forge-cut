@@ -12,6 +12,12 @@ export async function projectRoutes(app:FastifyInstance, repo:ProjectRepository,
     return reply.code(201).send(await repo.create(userId(request)!,parsed.data));
   });
   app.get('/api/projects',async request => repo.list(userId(request)!));
+  app.delete<{Params:{id:string}}>('/api/projects/:id',async (request,reply) => {
+    const id = z.string().uuid().safeParse(request.params.id);
+    if (!id.success) return reply.code(400).send({error:'Invalid project ID'});
+    if (!await repo.remove(userId(request)!,id.data)) return reply.code(404).send({error:'Project not found'});
+    return {deleted:true};
+  });
   app.get<{Params:{id:string}}>('/api/projects/:id',async (request,reply) => {
     const id = z.string().uuid().safeParse(request.params.id);
     if (!id.success) return reply.code(400).send({error:'Invalid project ID'});

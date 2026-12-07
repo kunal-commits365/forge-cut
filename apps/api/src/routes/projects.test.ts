@@ -14,6 +14,7 @@ describe('authenticated project boundary',() => {
       },
       async list(ownerId) { return [...rows.values()].filter(p => p.ownerId === ownerId).map(({id,title})=>({id,title})); },
       async get(ownerId,id) { const p=rows.get(id); return p?.ownerId === ownerId ? p : undefined; },
+      async remove(ownerId,id) { return rows.get(id)?.ownerId===ownerId && rows.delete(id); },
     };
     const app = Fastify();
     // Test-only identity adapter; production exclusively uses Clerk's verified getAuth().
@@ -33,6 +34,11 @@ describe('authenticated project boundary',() => {
       expect((await app.inject({url:`/api/projects/${project.id}`,headers:{'x-test-user':'bob'}})).statusCode).toBe(404);
       expect((await app.inject({url:'/api/projects',headers:{'x-test-user':'bob'}})).json()).toEqual([]);
       expect((await app.inject({method:'POST',url:'/api/projects',headers:{'x-test-user':'alice'},payload:{title:'Test',ownerId:'bob'}})).statusCode).toBe(400);
+      const url='/api/projects/'+project.id;
+      expect((await app.inject({method:'DELETE',url})).statusCode).toBe(401);
+      expect((await app.inject({method:'DELETE',url,headers:{'x-test-user':'bob'}})).statusCode).toBe(404);
+      expect((await app.inject({method:'DELETE',url,headers:{'x-test-user':'alice'}})).statusCode).toBe(200);
+      expect((await app.inject({url,headers:{'x-test-user':'alice'}})).statusCode).toBe(404);
     } finally { await app.close(); }
   });
 });

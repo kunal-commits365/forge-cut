@@ -31,6 +31,15 @@ export function Projects() {
     try { setProject(ProjectSchema.parse(await requestApi(`/api/projects/${id}`,await getToken())));location.hash="project/"+id; }
     catch { setError('Unable to open project.'); } finally { setBusy(false); }
   }
+  async function remove(item:{id:string;title:string}) {
+    if (!window.confirm(`Delete ${item.title}? This removes the project, timeline, versions, assets and exports. This cannot be undone.`)) return;
+    setBusy(true); setError('');
+    try {
+      await requestApi(`/api/projects/${item.id}`,await getToken(),{method:'DELETE',body:'{}'});
+      setProjects(previous => previous.filter(p => p.id !== item.id));
+    } catch (error) { setError(error instanceof Error ? error.message : 'Unable to delete project.'); }
+    finally { setBusy(false); }
+  }
   if (project) return <EditorShell project={project} onBack={() => {location.hash="";setProject(undefined);}} />;
   return <main className="space-y-6 p-6">
     <h1 className="text-2xl">Projects</h1>
@@ -39,7 +48,10 @@ export function Projects() {
       <button disabled={busy || !title.trim()}>Create project</button>
     </form>
     {error && <p role="alert">{error}</p>}
-    <ul className="space-y-2">{projects.map(item => <li key={item.id}><button disabled={busy} onClick={() => void open(item.id)}>{item.title}</button></li>)}</ul>
+    <ul className="space-y-2">{projects.map(item => <li key={item.id} className="flex items-center gap-3">
+      <button disabled={busy} onClick={() => void open(item.id)}>{item.title}</button>
+      <button disabled={busy} aria-label={`Delete ${item.title}`} onClick={() => void remove(item)}>Delete</button>
+    </li>)}</ul>
   </main>;
 }
 

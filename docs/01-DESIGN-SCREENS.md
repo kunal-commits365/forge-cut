@@ -72,6 +72,8 @@
 - **States:** empty (no projects → big "Create your first project" + sample project card), loading skeletons, search-no-results.
 - **Interactions:** click card → editor; New Project → modal (title, aspect ratio, fps) → editor.
 
+Each project has a Delete action. The confirmation names the project and explains what will be removed. Confirming permanently deletes the project and its database records, including timeline versions, assets, transcripts and exports. The project disappears from the list after deletion succeeds.
+
 ## 5. New Project Modal
 - **Fields:** Title (auto: "Untitled Project"), Aspect ratio (9:16 Shorts / 16:9 YouTube / 1:1 — visual picker), FPS (30/60), "Start from template?" (optional, Phase 4).
 - **CTA:** Create → editor with empty timeline + upload dropzone.
